@@ -9,6 +9,9 @@ import android.app.Application;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import org.joda.time.LocalDate;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -18,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
 import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
@@ -172,6 +176,72 @@ public class MotherMentorMotherClosureRepositoryTest {
         assertEquals(2, count("event"));
         assertEquals(3, count("visits"));
         assertTrue(MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).isEmpty());
+    }
+
+    @Test
+    public void wizardReEnrollmentSeparatesLegacyVisitsAndPreservesClosedHistory()
+            throws Exception {
+        data.delete("event", null, null);
+        data.execSQL("DROP TABLE ec_mothermentor_enrollment");
+        data.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT,"
+                + " pregnancy_status TEXT, child_dob TEXT, last_interacted_with INTEGER,"
+                + " is_closed INTEGER)");
+        data.execSQL("INSERT INTO ec_mothermentor_enrollment VALUES ('mother','bf','08-08-2026',1,0)");
+        String legacy = "legacy:mother";
+        MotherMentorMotherDeliveryRepository.upgrade(db);
+        wizardEnrollment("first-wizard", "2026-10-01T08:00:00.000+03:00", "bf", "08-08-2026");
+        visit("dated-history", "dated-history", legacy, "2026-10-01", "2026-10-01",
+                1, true, other());
+        visit("prior-day", "prior-day", legacy, "2026-10-03", "2026-10-03T14:00:00.000+03:00",
+                1, true, other());
+        Map<String, String> moved = other();
+        moved.put(MAMA_NOT_FOUND_REASON, "moved_area");
+        visit("old-close", "old-close", legacy, "2026-10-04", "2026-10-04T09:00:00.000+03:00",
+                1, true, moved);
+        MotherMentorMotherClosureRepository.upgrade(db);
+        assertEquals(3, MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).size());
+        assertEquals("moved_area", column(MAMA_STATUS));
+
+        wizardEnrollment("new-wizard", "2026-10-04T12:00:00.000+03:00", "pregnant", "");
+        MotherMentorMotherDeliveryRepository.rebuild(db, "mother");
+        MotherMentorMotherClosureRepository.rebuild(db, "mother");
+        assertEquals("new-wizard", MotherMentorMotherVisitDao.getContext(db, "mother").getEnrollmentId());
+        assertFalse(belongs("prior-day"));
+        assertFalse(belongs("old-close"));
+        assertTrue(MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).isEmpty());
+        assertTrue(MotherMentorMotherVisitDao.canAssessEnrollmentDelivery(db, "mother", null,
+                MotherMentorMotherVisitDao.getContext(db, "mother")));
+        assertEquals("pregnant", column(PREGNANCY_STATUS));
+        assertEquals("", column(CHILD_DOB));
+        assertNull(MotherMentorMotherDeliveryRepository.getDeliveryDate(db, "mother"));
+        assertEquals("active", column(MAMA_STATUS));
+        assertEquals("0", column(MAMA_COUNTER_NYINGINE));
+        assertEquals("0", column(IS_CLOSED));
+
+        visit("own-date-only", "own-date-only", "new-wizard", "2026-10-04", "2026-10-04",
+                1, true, other());
+        visit("ambiguous-date-only", "ambiguous-date-only", legacy, "2026-10-04", "2026-10-04",
+                1, true, moved);
+        visit("after-boundary", "after-boundary", legacy, "2026-10-04", "2026-10-04T15:00:00.000+03:00",
+                1, true, other());
+        assertTrue(belongs("own-date-only"));
+        assertFalse(belongs("ambiguous-date-only"));
+        assertTrue(belongs("after-boundary"));
+        assertEquals(2, MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).size());
+        assertEquals(2, state().getOtherCount());
+        assertFalse(state().isClosed());
+
+        // Replay an older submission revision without replacing the new baseline.
+        wizardEnrollment("first-wizard", "2026-10-01T08:00:00.000+03:00", "bf", "08-08-2026");
+        MotherMentorMotherDeliveryRepository.rebuild(db, "mother");
+        MotherMentorMotherClosureRepository.rebuild(db, "mother");
+        assertEquals("new-wizard", MotherMentorMotherVisitDao.getContext(db, "mother").getEnrollmentId());
+        assertEquals("pregnant", column(PREGNANCY_STATUS));
+        assertNull(MotherMentorMotherDeliveryRepository.getDeliveryDate(db, "mother"));
+        assertEquals("0", column(IS_CLOSED));
+        assertEquals(6, count("visits"));
+        assertFalse(belongs("old-close"));
+        assertTrue(MotherMentorChildEidDao.findVisit(db, "old-close").getJson().contains("moved_area"));
     }
 
     @Test
@@ -397,14 +467,45 @@ public class MotherMentorMotherClosureRepositoryTest {
                 new Object[] {"mother", Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT, date, source,
                         event.toString()});
     }
+
+    private void wizardEnrollment(String source, String date, String pregnancy, String dob)
+            throws Exception {
+        String form = new String(Files.readAllBytes(Paths.get(
+                "src/main/assets/json.form/mothermentor_enrollment.json")), StandardCharsets.UTF_8);
+        String encounter = new JSONObject(form).getString("encounter_type");
+        Map<String, String> values = new HashMap<>();
+        values.put(PREGNANCY_STATUS, pregnancy);
+        values.put(CHILD_DOB, dob);
+        JSONObject event = new JSONObject()
+                .put("baseEntityId", "mother")
+                .put("entityType", Constants.TABLES.MOTHERMENTOR_ENROLLMENT)
+                .put("eventType", encounter)
+                .put("formSubmissionId", source)
+                .put("eventDate", date)
+                .put("version", count("event") + 1)
+                .put("obs", obs(values));
+        data.execSQL("INSERT INTO event VALUES (?,?,?,?,?)",
+                new Object[] {"mother", encounter, date, source, event.toString()});
+    }
+
+    private boolean belongs(String visitId) {
+        return MotherMentorMotherVisitDao.belongsToCurrentEnrollment(db, "mother",
+                MotherMentorChildEidDao.findVisit(db, visitId).getJson());
+    }
+
     private void visit(String id, String source, String episode, String date, int version,
             boolean processed, Map<String, String> values) throws Exception {
+        visit(id, source, episode, date, date + "T14:00:00.000+03:00", version, processed, values);
+    }
+
+    private void visit(String id, String source, String episode, String date, String eventDate,
+            int version, boolean processed, Map<String, String> values) throws Exception {
         Map<String, String> all = new HashMap<>(values);
         all.put(MAMA_ENROLLMENT_ID, episode);
         all.put(MOTHERMENTOR_VISIT_DATE, date);
         JSONObject event = new JSONObject()
                 .put("formSubmissionId", source)
-                .put("eventDate", date + "T14:00:00.000+03:00")
+                .put("eventDate", eventDate)
                 .put("version", version)
                 .put("obs", obs(all));
         data.execSQL("INSERT INTO visits VALUES (?,?,?,?,?,?,?,?,?,?)",

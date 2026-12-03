@@ -6,7 +6,7 @@ Android version code.
 
 ## Unreleased
 
-## 0.1.71-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-03
+## 0.1.72-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-03
 
 ### Added
 
@@ -17,6 +17,7 @@ Android version code.
 ### Fixed
 
 - Decline repeat Mama Kinara and Mama IIT enrollments while the matching episode is open. Keep prior closed-episode history when a new enrollment is recorded. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Rebuild Mama Kinara episodes from both enrollment encounter spellings. Keep visits saved with a legacy episode ID within the matching enrollment dates so earlier visits stay in History and the new episode starts with its own state. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
 - Save the moved area separately from the transfer facility in Mama IIT, Mtoto EID and Mwenzi follow-up, including the Mwenzi arrival form. Preserve existing facility observations in history. [CHW #1273](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1273)
 
 ## 0.1.69-UCSW-149-HEI-BREASTFEEDING-SNAPSHOT — 2026-11-25
