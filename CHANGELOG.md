@@ -12,6 +12,10 @@ Android version code.
   months at a Mama Kadi visit. Show the saved answers in visit history.
   [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
 
+### Fixed
+
+- Decline repeat Mama Kinara and Mama IIT enrollments while the matching episode is open. Keep prior closed-episode history when a new enrollment is recorded. Introduce library snapshot `0.1.70-UCSW-416-ENROLLMENT-GUARD-SNAPSHOT`. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+
 ## 0.1.69-UCSW-149-HEI-BREASTFEEDING-SNAPSHOT — 2026-11-25
 
 ### Fixed

@@ -37,5 +37,9 @@ public interface MotherMentorRegisterContract {
 
         void onRegistrationSaved();
 
+        default void onRegistrationRejected() {
+            onRegistrationSaved();
+        }
+
     }
 }

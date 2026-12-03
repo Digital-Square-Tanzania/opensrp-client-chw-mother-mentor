@@ -18,6 +18,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure.VisitOutcome;
@@ -159,13 +160,18 @@ public class MotherMentorMotherClosureRepositoryTest {
         visit("b", "b", "one", "2026-10-03", 1, true, other());
         visit("c", "c", "one", "2026-10-04", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
+        assertTrue(state().isClosed());
         enrollment("two", "2026-10-04T12:00:00.000+03:00");
+        data.execSQL("UPDATE event SET eventType = ? WHERE formSubmissionId = 'two'",
+                new Object[] {Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM});
         data.execSQL(
                 "UPDATE ec_mothermentor_enrollment SET event_date='2026-10-04T12:00:00.000+03:00',is_closed=0");
         MotherMentorMotherClosureRepository.rebuild(db, "mother");
         assertEquals("active", column(MAMA_STATUS));
         assertEquals("0", column(MAMA_COUNTER_NYINGINE));
+        assertEquals(2, count("event"));
         assertEquals(3, count("visits"));
+        assertTrue(MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).isEmpty());
     }
 
     @Test
