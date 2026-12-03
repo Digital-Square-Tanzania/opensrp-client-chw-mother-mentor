@@ -15,6 +15,22 @@ actions:
   - "isRelevant = true"
 
 ---
+name: step1_follow_up_moved_area
+description: Show the relevant partner move destination
+priority: 1
+condition: "step1_follow_up_status == 'not_found' && step1_partner_not_found_reason == 'moved'"
+actions:
+  - "isRelevant = true"
+
+---
+name: step1_partner_transferred_facility
+description: Show the relevant partner move destination
+priority: 1
+condition: "step1_follow_up_status == 'not_found' && step1_partner_not_found_reason == 'transferred_facility'"
+actions:
+  - "isRelevant = true"
+
+---
 name: step1_partner_not_found_reason_other
 description: Show the relevant partner follow-up question
 priority: 1

@@ -133,6 +133,7 @@ public final class DBConstants {
         public static final String FOLLOW_UP_OUTCOME = "follow_up_outcome";
         public static final String FOLLOW_UP_REASON = "follow_up_reason";
         public static final String FOLLOW_UP_STATUS = "follow_up_status";
+        public static final String FOLLOW_UP_MOVED_AREA = "follow_up_moved_area";
         public static final String PARTNER_ARRIVED_AT_FACILITY = "partner_arrived_at_facility";
         public static final String PARTNER_EXPECTED_FACILITY_VISIT_DATE =
                 "partner_expected_facility_visit_date";
@@ -437,6 +438,7 @@ public final class DBConstants {
         public static final String PARTNER_FACILITY_AGREEMENT = "partner_facility_agreement";
         public static final String PARTNER_NOT_FOUND_REASON = "partner_not_found_reason";
         public static final String PARTNER_NOT_FOUND_REASON_OTHER = "partner_not_found_reason_other";
+        public static final String PARTNER_TRANSFERRED_FACILITY = "partner_transferred_facility";
         public static final String PARTNER_FOLLOW_UP_END = "partner_follow_up_end";
         public static final String MWENZI_STATUS = "mwenzi_status";
         public static final String MWENZI_TAREHE_YA_KUFUNGWA = "mwenzi_tarehe_ya_kufungwa";

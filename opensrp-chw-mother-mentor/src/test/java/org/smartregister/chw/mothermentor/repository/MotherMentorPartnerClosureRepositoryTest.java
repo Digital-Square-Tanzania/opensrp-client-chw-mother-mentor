@@ -233,6 +233,22 @@ public class MotherMentorPartnerClosureRepositoryTest {
     }
 
     @Test
+    public void movedAreaReplaysOnlyFromTheConfirmedPartnerVisit() throws Exception {
+        Map<String, String> moved = notFound("moved");
+        moved.put(PARTNER_FOLLOW_UP_SCHEMA, "3");
+        moved.put(PARTNER_FOLLOW_UP_PHASE, "attendance");
+        moved.put(FOLLOW_UP_MOVED_AREA, "Test ward");
+        rawVisit("draft", "draft", "01-10-2026", 1, moved, false);
+        assertFalse(state().isClosed());
+        assertEquals("", state().getMovedArea());
+
+        rawVisit("confirmed", "confirmed", "02-10-2026", 1, moved, true);
+        MotherMentorPartnerClosureRepository.upgrade(cipher);
+        assertEquals(MotherMentorPartnerClosure.MOVED, state().getStatus());
+        assertEquals("Test ward", state().getMovedArea());
+    }
+
+    @Test
     public void postAcceptanceProjectsTransferOnlyFromTheConfirmedVisit() throws Exception {
         Map<String, String> transfer = notFound("transferred_facility");
         transfer.put(PARTNER_FOLLOW_UP_SCHEMA, "3");

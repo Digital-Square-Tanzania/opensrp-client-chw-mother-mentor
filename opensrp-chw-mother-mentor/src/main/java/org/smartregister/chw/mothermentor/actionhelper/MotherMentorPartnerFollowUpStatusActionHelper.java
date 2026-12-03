@@ -3,6 +3,7 @@ package org.smartregister.chw.mothermentor.actionhelper;
 import org.apache.commons.lang3.StringUtils;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitUtils;
 
 public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMentorActionHelper {
@@ -40,13 +41,23 @@ public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMen
                     && ("yes".equals(referral) || "no".equals(referral))));
         }
         return completed("not_found".equals(status)
-                && MotherMentorPartnerFollowUpVisitUtils.isNotFoundComplete(
+                && MotherMentorPartnerFollowUpVisitUtils.isCurrentNotFoundComplete(
                         getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON),
-                        getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER)));
+                        getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER),
+                        getValue(DBConstants.KEY.FOLLOW_UP_MOVED_AREA),
+                        getValue(DBConstants.KEY.PARTNER_TRANSFERRED_FACILITY)));
     }
 
     @Override
     public String postProcess(String source) {
+        String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
+                ? getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON) : null;
+        if (!MotherMentorPartnerClosure.MOVED.equals(reason)) {
+            source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
+        }
+        if (!MotherMentorPartnerClosure.TRANSFERRED_FACILITY.equals(reason)) {
+            source = clearField(source, DBConstants.KEY.PARTNER_TRANSFERRED_FACILITY);
+        }
         if ("found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))) {
             source = clearField(source, DBConstants.KEY.PARTNER_NOT_FOUND_REASON);
             source = clearField(source, DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER);
@@ -55,7 +66,7 @@ public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMen
         }
         source = clearField(source, DBConstants.KEY.PARTNER_TESTING_REFERRAL_GIVEN);
         source = clearField(source, DBConstants.KEY.PARTNER_FACILITY_AGREEMENT);
-        return "other".equals(getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON))
+        return "other".equals(reason)
                 ? source : clearField(source, DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER);
     }
 }

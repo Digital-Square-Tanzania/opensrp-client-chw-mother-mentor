@@ -1,23 +1,15 @@
 package org.smartregister.chw.mothermentor.actionhelper;
 
-import com.vijay.jsonwizard.constants.JsonFormConstants;
-import com.vijay.jsonwizard.utils.FormUtils;
-
 import org.apache.commons.lang3.StringUtils;
-import org.json.JSONException;
-import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorIitRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
-import org.smartregister.chw.mothermentor.util.JsonFormUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
 
 import java.util.HashMap;
 import java.util.Map;
 
-import timber.log.Timber;
-
 public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHelper {
-    private static final String OPTIONAL_FACILITY = "iit_moved_area_facility";
     private final Runnable onStatusChanged;
 
     public MotherMentorIitStatusActionHelper(Runnable onStatusChanged) {
@@ -27,23 +19,6 @@ public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHel
     @Override
     public void onPayloadReceived(BaseMotherMentorVisitAction action) {
         onStatusChanged.run();
-    }
-
-    @Override
-    public String getPreProcessed() {
-        if (StringUtils.isBlank(sourceForm)) return null;
-        try {
-            JSONObject form = new JSONObject(sourceForm);
-            if ("moved_area".equals(JsonFormUtils.getValue(form, DBConstants.KEY.IIT_NOT_FOUND_REASON))) {
-                JSONObject field = FormUtils.getFieldFromForm(form, OPTIONAL_FACILITY);
-                if (field != null) field.put(JsonFormConstants.VALUE,
-                        JsonFormUtils.getValue(form, DBConstants.KEY.IIT_KITUO_KIPYA));
-            }
-            return form.toString();
-        } catch (JSONException e) {
-            Timber.e(e);
-            return sourceForm;
-        }
     }
 
     @Override
@@ -58,6 +33,10 @@ public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHel
 
     @Override
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
+        if ("not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
+                && "moved_area".equals(getValue(DBConstants.KEY.IIT_NOT_FOUND_REASON))) {
+            return completed(MotherMentorFollowUpArea.isValid(getValue(DBConstants.KEY.FOLLOW_UP_MOVED_AREA)));
+        }
         Map<String, String> values = new HashMap<>();
         for (String key : new String[] {DBConstants.KEY.FOLLOW_UP_STATUS,
                 DBConstants.KEY.IIT_NOT_FOUND_REASON, DBConstants.KEY.IIT_NOT_FOUND_OTHER,
@@ -72,28 +51,10 @@ public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHel
         String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
                 ? getValue(DBConstants.KEY.IIT_NOT_FOUND_REASON) : null;
         if (reason == null) source = clearField(source, DBConstants.KEY.IIT_NOT_FOUND_REASON);
-        if ("moved_area".equals(reason)) {
-            source = canonicalizeOptionalFacility(source);
-        } else {
-            source = clearField(source, OPTIONAL_FACILITY);
-            if (!"moved_facility".equals(reason)) {
-                source = clearField(source, DBConstants.KEY.IIT_KITUO_KIPYA);
-            }
-        }
+        if (!"moved_area".equals(reason)) source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
+        if (!"moved_facility".equals(reason)) source = clearField(source, DBConstants.KEY.IIT_KITUO_KIPYA);
         if (!"other".equals(reason)) source = clearField(source, DBConstants.KEY.IIT_NOT_FOUND_OTHER);
         return source;
     }
 
-    private String canonicalizeOptionalFacility(String source) {
-        try {
-            JSONObject form = new JSONObject(source);
-            JSONObject canonical = FormUtils.getFieldFromForm(form, DBConstants.KEY.IIT_KITUO_KIPYA);
-            if (canonical != null) canonical.put(JsonFormConstants.VALUE,
-                    StringUtils.defaultString(getValue(OPTIONAL_FACILITY)));
-            return form.toString();
-        } catch (JSONException e) {
-            Timber.e(e);
-            return source;
-        }
-    }
 }

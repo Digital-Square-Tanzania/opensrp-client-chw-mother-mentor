@@ -151,7 +151,11 @@ public class PartnerFollowUpWorkflowInteractorTest {
         assertVisitCanBeSubmitted(false);
         answer("mothermentor_partner_follow_up_status", "partner_not_found_reason_other", "Away for work");
         assertStatus("mothermentor_partner_follow_up_status", true);
-        for (String reason : new String[] {"moved", "travelled", "deceased"}) {
+        answer("mothermentor_partner_follow_up_status", "partner_not_found_reason", "moved");
+        assertStatus("mothermentor_partner_follow_up_status", false);
+        answer("mothermentor_partner_follow_up_status", DBConstants.KEY.FOLLOW_UP_MOVED_AREA, "Test ward");
+        assertEquals("Test ward", observation(aggregateNativeEvent(), DBConstants.KEY.FOLLOW_UP_MOVED_AREA));
+        for (String reason : new String[] {"travelled", "deceased"}) {
             answer("mothermentor_partner_follow_up_status", "partner_not_found_reason", reason);
             assertStatus("mothermentor_partner_follow_up_status", true);
             assertEquals("", value("mothermentor_partner_follow_up_status", "partner_not_found_reason_other"));

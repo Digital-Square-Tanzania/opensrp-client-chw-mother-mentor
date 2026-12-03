@@ -91,10 +91,10 @@ public class MotherMentorChildEidStatusUtilsTest {
         JSONObject form = form(FOLLOW_UP_STATUS, "found", MAMA_CHILD_STATUS, "alive",
                 MAMA_TAREHE_MTOTO_ALIFARIKI, "20-10-2026", MTOTO_NOT_FOUND_REASON, "other",
                 MTOTO_NOT_FOUND_REASON_OTHER, "Old reason", MTOTO_NEW_FACILITY, "Old facility",
-                MTOTO_MOVED_AREA_FACILITY, "Optional old facility", CHILD_DOB, BIRTH.toString());
+                FOLLOW_UP_MOVED_AREA, "Old ward", CHILD_DOB, BIRTH.toString());
         MotherMentorChildEidStatusUtils.clearInactiveAnswers(form);
         for (String key : new String[] {MAMA_TAREHE_MTOTO_ALIFARIKI, MTOTO_NOT_FOUND_REASON,
-                MTOTO_NOT_FOUND_REASON_OTHER, MTOTO_NEW_FACILITY, MTOTO_MOVED_AREA_FACILITY}) {
+                MTOTO_NOT_FOUND_REASON_OTHER, MTOTO_NEW_FACILITY, FOLLOW_UP_MOVED_AREA}) {
             assertEquals(key, "", JsonFormUtils.getValue(form, key));
         }
         assertEquals("alive", JsonFormUtils.getValue(form, MAMA_CHILD_STATUS));
@@ -102,26 +102,27 @@ public class MotherMentorChildEidStatusUtilsTest {
     }
 
     @Test
-    public void notFoundOtherClearsTheFoundBranchAndBothFacilityInputs() throws Exception {
+    public void notFoundOtherClearsFoundAnswersAndBothMoveDestinations() throws Exception {
         JSONObject form = form(FOLLOW_UP_STATUS, "not_found", MTOTO_NOT_FOUND_REASON, "other",
                 MTOTO_NOT_FOUND_REASON_OTHER, "Current explanation", MAMA_CHILD_STATUS, "deceased",
                 MAMA_TAREHE_MTOTO_ALIFARIKI, "20-10-2026", MTOTO_NEW_FACILITY, "Old facility",
-                MTOTO_MOVED_AREA_FACILITY, "Optional old facility");
+                FOLLOW_UP_MOVED_AREA, "Old ward");
         MotherMentorChildEidStatusUtils.clearInactiveAnswers(form);
         for (String key : new String[] {MAMA_CHILD_STATUS, MAMA_TAREHE_MTOTO_ALIFARIKI,
-                MTOTO_NEW_FACILITY, MTOTO_MOVED_AREA_FACILITY}) {
+                MTOTO_NEW_FACILITY, FOLLOW_UP_MOVED_AREA}) {
             assertEquals(key, "", JsonFormUtils.getValue(form, key));
         }
         assertEquals("Current explanation", JsonFormUtils.getValue(form, MTOTO_NOT_FOUND_REASON_OTHER));
     }
 
     @Test
-    public void optionalFacilityIsNormalizedButDoesNotLeakAcrossReasons() throws Exception {
+    public void moveDestinationsAreClearedWhenTheReasonChanges() throws Exception {
         JSONObject form = form(FOLLOW_UP_STATUS, "not_found", MTOTO_NOT_FOUND_REASON, "moved_area",
-                MTOTO_MOVED_AREA_FACILITY, "Optional facility", MTOTO_NEW_FACILITY, "Old required facility",
+                FOLLOW_UP_MOVED_AREA, "Test ward", MTOTO_NEW_FACILITY, "Old required facility",
                 MTOTO_NOT_FOUND_REASON_OTHER, "Old reason");
         MotherMentorChildEidStatusUtils.clearInactiveAnswers(form);
-        assertEquals("Optional facility", JsonFormUtils.getValue(form, MTOTO_NEW_FACILITY));
+        assertEquals("Test ward", JsonFormUtils.getValue(form, FOLLOW_UP_MOVED_AREA));
+        assertEquals("", JsonFormUtils.getValue(form, MTOTO_NEW_FACILITY));
         assertEquals("", JsonFormUtils.getValue(form, MTOTO_NOT_FOUND_REASON_OTHER));
         com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(form, MTOTO_NOT_FOUND_REASON)
                 .put("value", "moved_facility");
@@ -129,7 +130,7 @@ public class MotherMentorChildEidStatusUtilsTest {
                 .put("value", "Required facility");
         MotherMentorChildEidStatusUtils.clearInactiveAnswers(form);
         assertEquals("Required facility", JsonFormUtils.getValue(form, MTOTO_NEW_FACILITY));
-        assertEquals("", JsonFormUtils.getValue(form, MTOTO_MOVED_AREA_FACILITY));
+        assertEquals("", JsonFormUtils.getValue(form, FOLLOW_UP_MOVED_AREA));
     }
 
     @Test

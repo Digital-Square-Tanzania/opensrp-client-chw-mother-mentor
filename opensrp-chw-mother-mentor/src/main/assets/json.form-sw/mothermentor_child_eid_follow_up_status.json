@@ -171,12 +171,25 @@
         }
       },
       {
-        "key": "mtoto_moved_area_facility",
+        "key": "follow_up_moved_area",
         "type": "edit_text",
         "openmrs_entity_parent": "",
-        "openmrs_entity": "ui_only",
-        "openmrs_entity_id": "mtoto_moved_area_facility",
-        "hint": "Kituo anachohamia (hiari)",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "follow_up_moved_area",
+        "hint": "Eneo alilohamia (Taja)",
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali taja eneo alilohamia"
+        },
+        "v_max_length": {
+          "value": "100",
+          "is_fixed_size": true,
+          "err": "Isizidi herufi 100"
+        },
+        "v_regex": {
+          "value": "(?s).*\\S.*",
+          "err": "Tafadhali taja eneo alilohamia"
+        },
         "relevance": {
           "rules-engine": {
             "ex-rules": {
@@ -191,7 +204,7 @@
         "openmrs_entity_parent": "",
         "openmrs_entity": "concept",
         "openmrs_entity_id": "mtoto_new_facility",
-        "hint": "Jina la kituo kipya",
+        "hint": "Kituo alichohamia",
         "v_required": {
           "value": true,
           "err": "Tafadhali jaza jina la kituo kipya"

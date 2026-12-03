@@ -32,6 +32,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.EXPECTED_FACILITY_VISIT_DATE;
+import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.FOLLOW_UP_MOVED_AREA;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.FOLLOW_UP_STATUS;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.IIT_KITUO_KIPYA;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.IIT_NOT_FOUND_OTHER;
@@ -40,7 +41,6 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.IIT_NOT_FO
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
 public class MotherMentorIitStatusNativeRulesTest {
-    private static final String OPTIONAL_FACILITY = "iit_moved_area_facility";
     private static final String RULES = "mothermentor_iit_status_relevance.yml";
     private static final String[] LANGUAGES = {"json.form", "json.form-sw"};
     private static final String[] REASONS = {"deceased", "moved_area", "moved_facility",
@@ -66,7 +66,7 @@ public class MotherMentorIitStatusNativeRulesTest {
             assertTrue(relevant(activity, form, IIT_NOT_FOUND_REASON));
             for (String reason : REASONS) {
                 answer(form, IIT_NOT_FOUND_REASON, reason);
-                assertEquals(reason.equals("moved_area"), relevant(activity, form, OPTIONAL_FACILITY));
+                assertEquals(reason.equals("moved_area"), relevant(activity, form, FOLLOW_UP_MOVED_AREA));
                 assertEquals(reason.equals("moved_facility"), relevant(activity, form, IIT_KITUO_KIPYA));
                 assertEquals(reason.equals("other"), relevant(activity, form, IIT_NOT_FOUND_OTHER));
             }
@@ -74,7 +74,7 @@ public class MotherMentorIitStatusNativeRulesTest {
     }
 
     @Test
-    public void requiredFacilityAndOtherTextAreValidatedAndMovedAreaUsesCanonicalObservation()
+    public void movedAreaAndTransferAreDistinctAndRequired()
             throws Exception {
         for (String language : LANGUAGES) {
             JSONObject form = form(language, "mothermentor_iit_follow_up_status");
@@ -93,7 +93,7 @@ public class MotherMentorIitStatusNativeRulesTest {
             helper.onPayloadReceived(form.toString());
             assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, helper.evaluateStatusOnPayload());
             answer(form, IIT_NOT_FOUND_REASON, "moved_area");
-            answer(form, OPTIONAL_FACILITY, "Optional clinic");
+            answer(form, FOLLOW_UP_MOVED_AREA, "Test ward");
             helper.onPayloadReceived(form.toString());
             JSONObject processed = new JSONObject(helper.postProcess(form.toString()));
             FormTag tag = new FormTag();
@@ -107,8 +107,8 @@ public class MotherMentorIitStatusNativeRulesTest {
                     "Mother Mentor Follow-up Visit", "ec_mothermentor_followup_visit");
             Map<String, String> values = MotherMentorVisitCompletion.observationValues(
                     new JSONObject(new Gson().toJson(event)).getJSONArray("obs"));
-            assertEquals("Optional clinic", values.get(IIT_KITUO_KIPYA));
-            assertFalse(values.containsKey(OPTIONAL_FACILITY));
+            assertEquals("Test ward", values.get(FOLLOW_UP_MOVED_AREA));
+            assertFalse(values.containsKey(IIT_KITUO_KIPYA));
             assertFalse(values.containsKey(IIT_NOT_FOUND_OTHER));
         }
     }

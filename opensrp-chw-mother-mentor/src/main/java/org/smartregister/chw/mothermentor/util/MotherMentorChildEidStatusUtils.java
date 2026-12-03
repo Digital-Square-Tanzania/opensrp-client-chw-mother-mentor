@@ -18,7 +18,7 @@ public final class MotherMentorChildEidStatusUtils {
     private static final String[] FIELDS = {
         CHILD_EID_FOLLOW_UP_SCHEMA, FOLLOW_UP_STATUS, MAMA_CHILD_STATUS,
         MAMA_TAREHE_MTOTO_ALIFARIKI, MTOTO_NOT_FOUND_REASON, MTOTO_NEW_FACILITY,
-        MTOTO_NOT_FOUND_REASON_OTHER, MTOTO_MOVED_AREA_FACILITY, CHILD_DOB
+        MTOTO_NOT_FOUND_REASON_OTHER, FOLLOW_UP_MOVED_AREA, CHILD_DOB
     };
 
     private MotherMentorChildEidStatusUtils() {}
@@ -70,25 +70,11 @@ public final class MotherMentorChildEidStatusUtils {
         } else if (!"deceased".equals(value(values, MAMA_CHILD_STATUS))) {
             clear(form, MAMA_TAREHE_MTOTO_ALIFARIKI);
         }
-        if (!"not_found".equals(status)) {
-            clear(form, MTOTO_NOT_FOUND_REASON);
-            clear(form, MTOTO_NEW_FACILITY);
-            clear(form, MTOTO_MOVED_AREA_FACILITY);
-            clear(form, MTOTO_NOT_FOUND_REASON_OTHER);
-        } else {
-            String reason = value(values, MTOTO_NOT_FOUND_REASON);
-            if ("moved_area".equals(reason)) {
-                JSONObject facility = FormUtils.getFieldFromForm(form, MTOTO_NEW_FACILITY);
-                if (facility != null) facility.put(JsonFormConstants.VALUE,
-                        value(values, MTOTO_MOVED_AREA_FACILITY));
-            } else {
-                clear(form, MTOTO_MOVED_AREA_FACILITY);
-            }
-            if (!"moved_area".equals(reason) && !"moved_facility".equals(reason)) {
-                clear(form, MTOTO_NEW_FACILITY);
-            }
-            if (!"other".equals(reason)) clear(form, MTOTO_NOT_FOUND_REASON_OTHER);
-        }
+        String reason = "not_found".equals(status) ? value(values, MTOTO_NOT_FOUND_REASON) : "";
+        if (!"not_found".equals(status)) clear(form, MTOTO_NOT_FOUND_REASON);
+        if (!"moved_area".equals(reason)) clear(form, FOLLOW_UP_MOVED_AREA);
+        if (!"moved_facility".equals(reason)) clear(form, MTOTO_NEW_FACILITY);
+        if (!"other".equals(reason)) clear(form, MTOTO_NOT_FOUND_REASON_OTHER);
         return form;
     }
 

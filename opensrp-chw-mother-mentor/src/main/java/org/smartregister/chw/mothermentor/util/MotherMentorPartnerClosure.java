@@ -1,5 +1,6 @@
 package org.smartregister.chw.mothermentor.util;
 
+import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.FOLLOW_UP_MOVED_AREA;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.FOLLOW_UP_STATUS;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_ARRIVED_AT_FACILITY;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_FACILITY_AGREEMENT;
@@ -13,6 +14,8 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_HI
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_NOT_FOUND_REASON;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_SYPHILIS_RESULT;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_SYPHILIS_TESTED;
+
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Map;
 
@@ -34,17 +37,19 @@ public final class MotherMentorPartnerClosure {
     private final String status;
     private final String closedDate;
     private final String nextPhase;
+    private final String movedArea;
     private final int refusedCount;
     private final int nonAttendanceCount;
     private final int travelledCount;
     private final int otherCount;
     private final int notFoundCount;
 
-    private MotherMentorPartnerClosure(String status, String closedDate, String nextPhase, int refusedCount,
+    private MotherMentorPartnerClosure(String status, String closedDate, String nextPhase, String movedArea, int refusedCount,
             int nonAttendanceCount, int travelledCount, int otherCount, int notFoundCount) {
         this.status = status;
         this.closedDate = closedDate;
         this.nextPhase = nextPhase;
+        this.movedArea = movedArea;
         this.refusedCount = refusedCount;
         this.nonAttendanceCount = nonAttendanceCount;
         this.travelledCount = travelledCount;
@@ -53,12 +58,12 @@ public final class MotherMentorPartnerClosure {
     }
 
     public static MotherMentorPartnerClosure active() {
-        return new MotherMentorPartnerClosure(ACTIVE, "", MotherMentorPartnerFollowUpVisitUtils.TRACING, 0, 0, 0, 0, 0);
+        return new MotherMentorPartnerClosure(ACTIVE, "", MotherMentorPartnerFollowUpVisitUtils.TRACING, "", 0, 0, 0, 0, 0);
     }
 
     /** Preserve a linkage closed by the earlier attended, but not tested, workflow. */
     public static MotherMentorPartnerClosure legacyCompleted(String date) {
-        return new MotherMentorPartnerClosure(LEGACY_COMPLETED, date, "", 0, 0, 0, 0, 0);
+        return new MotherMentorPartnerClosure(LEGACY_COMPLETED, date, "", "", 0, 0, 0, 0, 0);
     }
 
     /** Apply a finalized, valid visit; the caller orders and deduplicates the linkage's visits. */
@@ -106,7 +111,9 @@ public final class MotherMentorPartnerClosure {
         }
         return new MotherMentorPartnerClosure(nextStatus,
                 ACTIVE.equals(nextStatus) ? "" : serviceDateIso,
-                MotherMentorPartnerFollowUpVisitUtils.nextPhase(values), refused, nonAttendance, travelled, other, missing);
+                MotherMentorPartnerFollowUpVisitUtils.nextPhase(values),
+                MOVED.equals(nextStatus) ? StringUtils.trimToEmpty(values.get(FOLLOW_UP_MOVED_AREA)) : "",
+                refused, nonAttendance, travelled, other, missing);
     }
 
     private static boolean hasTestResult(Map<String, String> values) {
@@ -145,6 +152,10 @@ public final class MotherMentorPartnerClosure {
 
     public String getClosedDate() {
         return closedDate;
+    }
+
+    public String getMovedArea() {
+        return movedArea;
     }
 
     public String getClosureReason() {

@@ -140,7 +140,7 @@ public class MotherMentorChildEidStatusWorkflowTest {
                 new MotherMentorChildEidFollowUpStatusActionHelper(callbacks::incrementAndGet);
         JSONObject form = MotherMentorActionHelpersTest.form(
                 "child_eid_follow_up_schema", "3", "follow_up_status", "not_found",
-                "mtoto_not_found_reason", "moved_area", "mtoto_moved_area_facility", "New optional facility",
+                "mtoto_not_found_reason", "moved_area", "follow_up_moved_area", "Test ward",
                 "mtoto_new_facility", "Old facility");
         helper.onPayloadReceived(form.toString());
         assertEquals(0, callbacks.get());
@@ -151,8 +151,9 @@ public class MotherMentorChildEidStatusWorkflowTest {
         assertEquals(0, callbacks.get());
         action.setJsonPayload(form.toString());
         assertEquals(1, callbacks.get());
-        assertEquals("New optional facility", JsonFormUtils.getValue(
-                new JSONObject(action.getJsonPayload()), DBConstants.KEY.MTOTO_NEW_FACILITY));
+        JSONObject processed = new JSONObject(action.getJsonPayload());
+        assertEquals("Test ward", JsonFormUtils.getValue(processed, DBConstants.KEY.FOLLOW_UP_MOVED_AREA));
+        assertEquals("", JsonFormUtils.getValue(processed, DBConstants.KEY.MTOTO_NEW_FACILITY));
     }
 
     private void assertPending(String status) throws Exception {

@@ -144,6 +144,31 @@ public class MotherMentorIitExitRepositoryTest {
     }
 
     @Test
+    public void movedAreaReplaysFromTheConfirmedVisitAndLegacyFacilityStaysASeparateValue()
+            throws Exception {
+        LocalDate day = LocalDate.parse("2020-04-11");
+        Map<String, String> answers = notFound("moved_area");
+        answers.remove(IIT_KITUO_KIPYA);
+        answers.put(FOLLOW_UP_MOVED_AREA, "Test ward");
+        MotherMentorIitState preview = MotherMentorIitRepository.preview(db, CLIENT, null, answers, day);
+        assertTrue(preview.requiresConfirmation());
+        assertEquals("Test ward", preview.getMovedArea());
+        assertFalse(state().isClosed());
+        iitVisit("move", "move", day.toString(), 1, true, answers);
+        MotherMentorIitRepository.rebuild(db, CLIENT);
+        assertEquals(MotherMentorIitState.MOVED_AREA, state().getStatus());
+        assertEquals("Test ward", state().getMovedArea());
+        assertEquals("", field(IIT, IIT_KITUO_KIPYA));
+
+        data.execSQL("DELETE FROM visits");
+        iitVisit("legacy", "legacy", day.toString(), 1, true, notFound("moved_area"));
+        MotherMentorIitRepository.rebuild(db, CLIENT);
+        assertEquals(MotherMentorIitState.MOVED_AREA, state().getStatus());
+        assertEquals("", state().getMovedArea());
+        assertEquals("Referral facility", state().getNewFacility());
+    }
+
+    @Test
     public void iitImmediateExitsProjectToMamaAndCorrectedSourceReopensBothCards() throws Exception {
         linkMama();
         String[] reasons = {"deceased", "moved_area", "moved_facility"};

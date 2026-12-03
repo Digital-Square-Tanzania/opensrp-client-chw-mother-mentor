@@ -51,19 +51,26 @@ public class MotherMentorPartnerClosureConfirmationTest {
     }
 
     @Test
-    @Config(qualifiers = "sw")
-    public void cancellingReturnsToTheFormWithTheSelectionIntact() throws Exception {
-        TestActivity activity = activity("moved", "sw", "mothermentor_partner_arrival");
-        activity.submitVisit();
-        AlertDialog dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
-        assertEquals("Ndiyo, Funga", dialog.getButton(DialogInterface.BUTTON_POSITIVE).getText().toString());
-        assertEquals("Ghairi", dialog.getButton(DialogInterface.BUTTON_NEGATIVE).getText().toString());
-        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
-        verify(activity.presenter, never()).submitVisit();
-        assertTrue(activity.cancelled);
-        assertEquals("moved", activity.reopened.getJSONObject("step1").getJSONArray("fields")
-                .getJSONObject(1).getString("value"));
+    public void cancellingKeepsTheAreaAndConfirmingSubmitsOnceInBothLocales() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            for (String form : new String[] {"mothermentor_partner_follow_up_status", "mothermentor_partner_arrival"}) {
+                TestActivity activity = activity("moved", language, form);
+                activity.submitVisit();
+                AlertDialog dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+                dialog.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                verify(activity.presenter, never()).submitVisit();
+                assertTrue(activity.cancelled);
+                assertEquals("Test ward", com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(
+                        activity.reopened, DBConstants.KEY.FOLLOW_UP_MOVED_AREA).getString("value"));
+
+                activity.submitVisit();
+                dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                verify(activity.presenter).submitVisit();
+            }
+        }
     }
 
     @Test
@@ -122,6 +129,9 @@ public class MotherMentorPartnerClosureConfirmationTest {
         JSONArray fields = new JSONArray()
                 .put(new JSONObject().put("key", DBConstants.KEY.FOLLOW_UP_STATUS).put("value", "not_found"))
                 .put(new JSONObject().put("key", DBConstants.KEY.PARTNER_NOT_FOUND_REASON).put("value", reason));
+        if ("moved".equals(reason)) {
+            fields.put(new JSONObject().put("key", DBConstants.KEY.FOLLOW_UP_MOVED_AREA).put("value", "Test ward"));
+        }
         when(action.getJsonPayload()).thenReturn(new JSONObject().put("count", "1")
                 .put("step1", new JSONObject().put("fields", fields)).toString());
         activity.actionList.put("Status", action);

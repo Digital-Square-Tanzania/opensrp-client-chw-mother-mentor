@@ -195,6 +195,53 @@
         }
       },
       {
+        "key": "follow_up_moved_area",
+        "type": "edit_text",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "follow_up_moved_area",
+        "hint": "Eneo alilohamia (Taja)",
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali taja eneo alilohamia"
+        },
+        "v_max_length": {
+          "value": "100",
+          "is_fixed_size": true,
+          "err": "Isizidi herufi 100"
+        },
+        "v_regex": {
+          "value": "(?s).*\\S.*",
+          "err": "Tafadhali taja eneo alilohamia"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_partner_follow_up_workflow.yml"
+            }
+          }
+        }
+      },
+      {
+        "key": "partner_transferred_facility",
+        "type": "edit_text",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "partner_transferred_facility",
+        "hint": "Kituo alichohamia",
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali taja kituo alichohamia"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_partner_follow_up_workflow.yml"
+            }
+          }
+        }
+      },
+      {
         "key": "partner_not_found_reason_other",
         "openmrs_entity_parent": "",
         "openmrs_entity": "concept",

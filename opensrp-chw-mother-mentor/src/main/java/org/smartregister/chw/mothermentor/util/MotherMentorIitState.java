@@ -31,6 +31,7 @@ public final class MotherMentorIitState {
     private final long closureTime;
     private final String cascadeSourceEpisode;
     private final String newFacility;
+    private final String movedArea;
     private final String returnState;
     private final int visitCount;
     private final int refusedCount;
@@ -41,7 +42,7 @@ public final class MotherMentorIitState {
 
     private MotherMentorIitState(String enrollmentId, String missedAppointmentDate,
             String linkedMotherId, String status, LocalDate closedDate, String newFacility,
-            long closureTime, String cascadeSourceEpisode, String returnState, int visitCount,
+            String movedArea, long closureTime, String cascadeSourceEpisode, String returnState, int visitCount,
             int refusedCount, int notReturnedCount,
             int travelledCount, int otherCount, int notFoundCount) {
         this.enrollmentId = enrollmentId;
@@ -52,6 +53,7 @@ public final class MotherMentorIitState {
         this.closureTime = closureTime;
         this.cascadeSourceEpisode = cascadeSourceEpisode;
         this.newFacility = newFacility;
+        this.movedArea = movedArea;
         this.returnState = returnState;
         this.visitCount = visitCount;
         this.refusedCount = refusedCount;
@@ -68,7 +70,7 @@ public final class MotherMentorIitState {
     public static MotherMentorIitState active(String enrollmentId, String missedAppointmentDate,
             String linkedMotherId, int visitCount) {
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId, ACTIVE,
-                null, "", 0, "", NONE, visitCount, 0, 0, 0, 0, 0);
+                null, "", "", 0, "", NONE, visitCount, 0, 0, 0, 0, 0);
     }
 
     public MotherMentorIitState close(String outcome, LocalDate date, String facility) {
@@ -78,11 +80,15 @@ public final class MotherMentorIitState {
     public MotherMentorIitState close(String outcome, LocalDate date, String facility, long time) {
         if (isClosed()) return this;
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId,
-                outcome, date, facility, time, "", returnState, visitCount, refusedCount, notReturnedCount,
+                outcome, date, facility, "", time, "", returnState, visitCount, refusedCount, notReturnedCount,
                 travelledCount, otherCount, notFoundCount);
     }
 
     public MotherMentorIitState advance(Outcome outcome, LocalDate date, String facility, long time) {
+        return advance(outcome, date, facility, "", time);
+    }
+
+    public MotherMentorIitState advance(Outcome outcome, LocalDate date, String facility, String area, long time) {
         if (isClosed() || outcome == null) return this;
         int refused = outcome == Outcome.REFUSED ? refusedCount + 1 : 0;
         int notReturned = outcome == Outcome.NOT_RETURNED ? notReturnedCount + 1 : 0;
@@ -95,14 +101,14 @@ public final class MotherMentorIitState {
         String next = exit(outcome, refused, notReturned, travelled, other, notFound);
         boolean closed = !ACTIVE.equals(next);
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId,
-                next, closed ? date : null, facility, closed ? time : 0, "",
+                next, closed ? date : null, facility, area, closed ? time : 0, "",
                 outcome == Outcome.AGREED ? REFERRED : returnState, visitCount, refused, notReturned,
                 travelled, other, notFound);
     }
 
     public MotherMentorIitState withCascadeSourceEpisode(String episode) {
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId, status,
-                closedDate, newFacility, closureTime, episode, returnState, visitCount, refusedCount,
+                closedDate, newFacility, movedArea, closureTime, episode, returnState, visitCount, refusedCount,
                 notReturnedCount, travelledCount, otherCount, notFoundCount);
     }
 
@@ -136,6 +142,7 @@ public final class MotherMentorIitState {
     public long getClosureTime() { return closureTime; }
     public String getCascadeSourceEpisode() { return cascadeSourceEpisode; }
     public String getNewFacility() { return newFacility; }
+    public String getMovedArea() { return movedArea; }
     public String getReturnState() { return returnState; }
     public int getVisitCount() { return visitCount; }
     public int getRefusedCount() { return refusedCount; }

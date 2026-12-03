@@ -222,9 +222,10 @@ public final class MotherMentorIitRepository {
             if (state.isClosed()) break;
             if (!"2".equals(value(evidence.values, IIT_FOLLOW_UP_SCHEMA))) continue;
             Outcome outcome = outcome(state, evidence.values, evidence.date);
-            String facility = outcome == Outcome.MOVED_AREA || outcome == Outcome.MOVED_FACILITY
+            String area = outcome == Outcome.MOVED_AREA ? value(evidence.values, FOLLOW_UP_MOVED_AREA) : "";
+            String facility = outcome == Outcome.MOVED_FACILITY || (outcome == Outcome.MOVED_AREA && area.isEmpty())
                     ? value(evidence.values, IIT_KITUO_KIPYA) : "";
-            state = state.advance(outcome, evidence.date, facility, evidence.time);
+            state = state.advance(outcome, evidence.date, facility, area, evidence.time);
             if (state.isClosed() && !evidence.cascadeEpisode.isEmpty()) {
                 state = state.withCascadeSourceEpisode(evidence.cascadeEpisode);
             }
