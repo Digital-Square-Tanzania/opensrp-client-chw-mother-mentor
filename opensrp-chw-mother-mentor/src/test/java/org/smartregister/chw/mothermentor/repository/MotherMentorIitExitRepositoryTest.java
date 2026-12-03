@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,9 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.*;
 import android.app.Application;
 import android.content.ContentValues;
 import android.database.Cursor;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.joda.time.DateTime;
@@ -25,12 +29,18 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
+import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorIitState;
+import org.smartregister.chw.mothermentor.util.MotherMentorJsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
 import org.smartregister.chw.mothermentor.util.NCUtils;
+import org.smartregister.clientandeventmodel.Event;
+import org.smartregister.domain.tag.FormTag;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
@@ -55,7 +65,7 @@ public class MotherMentorIitExitRepositoryTest {
                 + "form_submission_id TEXT, processed INTEGER, visit_date INTEGER, updated_at INTEGER, "
                 + "created_at INTEGER, visit_json TEXT, pre_processed TEXT)");
         db = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
-        when(db.rawQuery(anyString(), any(String[].class)))
+        when(db.rawQuery(anyString(), nullable(String[].class)))
                 .thenAnswer(call -> data.rawQuery(call.getArgument(0), call.getArgument(1)));
         doAnswer(call -> { data.execSQL(call.getArgument(0)); return null; }).when(db).execSQL(anyString());
         doAnswer(call -> { data.execSQL(call.getArgument(0), call.getArgument(1)); return null; })
@@ -234,6 +244,107 @@ public class MotherMentorIitExitRepositoryTest {
         assertEquals("active", field(MOTHERS, MAMA_STATUS));
         assertEquals("I3", field(IIT, IIT_STATUS));
         assertEquals("mama-one", field(IIT, IIT_CASCADE_SOURCE_EPISODE));
+    }
+
+    @Test
+    public void confirmedIitMoveClosesOnlyTheWizardEpisodeAlreadyOpenThatDay() throws Exception {
+        data.execSQL("INSERT INTO " + MOTHERS + " (base_entity_id, pregnancy_status, is_closed, "
+                + "last_interacted_with) VALUES (?, 'bf', 0, 1)", new Object[] {CLIENT});
+        LocalDate day = new LocalDate(2020, 4, 11);
+        wizardEnrollment("mama-a", day, 8, "bf", "01-03-2020");
+        MotherMentorMotherDeliveryRepository.upgrade(db);
+        rebuildWizardProjection();
+
+        Map<String, String> breastFeedingVisit = new LinkedHashMap<>();
+        breastFeedingVisit.put(MAMA_ENROLLMENT_ID, "mama-a");
+        breastFeedingVisit.put(MAMA_ENROLLMENT_PREGNANCY_STATUS, "breast_feeding");
+        breastFeedingVisit.put(ATTENDANCE_TYPE, "new");
+        visit("old-mother-visit", "old-mother-visit", MOTHER_EVENT, day.toString(), "09:00:00",
+                1, true, breastFeedingVisit);
+
+        Map<String, String> move = notFound("moved_area");
+        move.remove(IIT_KITUO_KIPYA);
+        move.put(FOLLOW_UP_MOVED_AREA, "Synthetic test area");
+        assertTrue(MotherMentorIitRepository.preview(db, CLIENT, null, move, day).requiresConfirmation());
+        assertFalse(MotherMentorMotherClosureRepository.isClosed(db, CLIENT));
+
+        move.put(FOLLOW_UP_CATEGORY, MotherMentorFollowUpType.MOTHER_IIT.getValue());
+        move.put(IIT_FOLLOW_UP_SCHEMA, "2");
+        move.put(IIT_ENROLLMENT_ID, "iit-one");
+        move.put(IIT_MISSED_APPOINTMENT_DATE, "2020-04-08");
+        visit("confirmed-iit-move", "confirmed-iit-move", IIT_EVENT, day.toString(),
+                "10:00:00", 1, true, move);
+        MotherMentorIitRepository.rebuild(db, CLIENT);
+        assertEquals("moved_area", field(MOTHERS, MAMA_STATUS));
+        assertEquals("iit-one", field(MOTHERS, IIT_CASCADE_SOURCE_EPISODE));
+        assertTrue(MotherMentorMotherClosureRepository.isClosed(db, CLIENT));
+        assertEquals("I3", field(IIT, IIT_STATUS));
+
+        // Both wizard records have a midnight encounter date. Keep the old projected closure
+        // while applying the pregnancy field, as the generic client processor does.
+        wizardEnrollment("mama-z", day, 12, "pregnant", "");
+        data.execSQL("UPDATE " + MOTHERS + " SET pregnancy_status = 'pregnant', child_dob = ''");
+        rebuildWizardProjection();
+        rebuildWizardProjection();
+
+        assertEquals("mama-z", MotherMentorMotherVisitDao.getContext(db, CLIENT).getEnrollmentId());
+        assertEquals("pregnant", field(MOTHERS, PREGNANCY_STATUS));
+        assertFalse("A new PMTCT episode should allow visits",
+                MotherMentorMotherClosureRepository.isClosed(db, CLIENT));
+        assertEquals("", field(MOTHERS, IIT_CASCADE_SOURCE_EPISODE));
+        try (Cursor rows = data.rawQuery("SELECT COUNT(*) FROM " + MOTHERS
+                + " WHERE base_entity_id = ? AND is_closed = 0", new String[] {CLIENT})) {
+            assertTrue(rows.moveToFirst());
+            assertEquals(1, rows.getInt(0));
+        }
+
+        assertTrue(MotherMentorMotherVisitDao.getFinalizedVisits(db, CLIENT, null).isEmpty());
+        Visit previous = MotherMentorChildEidDao.findVisit(db, "old-mother-visit");
+        assertFalse(MotherMentorMotherVisitDao.belongsToCurrentEnrollment(db, CLIENT, previous.getJson()));
+        Visit closure = MotherMentorChildEidDao.findVisit(db, "confirmed-iit-move");
+        assertTrue(closure.getJson().contains("Synthetic test area"));
+        assertEquals("I3", state().getStatus());
+        assertEquals("Synthetic test area", state().getMovedArea());
+    }
+
+    @Test
+    public void wizardCreationTimeOrdersSameDayEnrollmentsBeforeTheirRandomIds() throws Exception {
+        data.execSQL("INSERT INTO " + MOTHERS + " (base_entity_id, pregnancy_status, is_closed, "
+                + "last_interacted_with) VALUES (?, 'pregnant', 0, 1)", new Object[] {CLIENT});
+        LocalDate day = new LocalDate(2020, 4, 11);
+        wizardEnrollment("later-a", day, 12, "pregnant", "");
+        wizardEnrollment("earlier-z", day, 8, "bf", "01-03-2020");
+        MotherMentorMotherVisitDao.Context current = MotherMentorMotherVisitDao.getContext(db, CLIENT);
+        assertEquals("later-a", current.getEnrollmentId());
+        assertEquals("pregnant", current.getEnrollmentPregnancyStatus());
+    }
+
+    private void wizardEnrollment(String id, LocalDate day, int submitHour, String pregnancy,
+            String childDob) throws Exception {
+        JSONObject form = new JSONObject(new String(Files.readAllBytes(Paths.get(
+                "src/main/assets/json.form/mothermentor_enrollment.json")), StandardCharsets.UTF_8));
+        JSONObject metadata = form.getJSONObject("metadata");
+        metadata.getJSONObject("today").put("value", day.toString("dd-MM-yyyy"));
+        JSONArray fields = MotherMentorJsonFormUtils.mothermentorFormFields(form);
+        for (int i = 0; i < fields.length(); i++) {
+            JSONObject field = fields.getJSONObject(i);
+            if (PREGNANCY_STATUS.equals(field.optString("key"))) field.put("value", pregnancy);
+            if (CHILD_DOB.equals(field.optString("key"))) field.put("value", childDob);
+        }
+        FormTag tag = new FormTag();
+        tag.formSubmissionId = id;
+        String encounter = form.getString("encounter_type");
+        Event event = JsonFormUtils.createEvent(fields, metadata, tag, CLIENT, encounter, encounter);
+        event.withDateCreated(DateTime.parse(day + "T00:00:00+03:00").plusHours(submitHour).toDate());
+        assertEquals(0, new DateTime(event.getEventDate()).getMillisOfDay());
+        data.execSQL("INSERT INTO event VALUES (?, ?, ?, ?)",
+                new Object[] {CLIENT, encounter, id, JsonFormUtils.gson.toJson(event)});
+    }
+
+    private void rebuildWizardProjection() {
+        MotherMentorMotherDeliveryRepository.rebuild(db, CLIENT);
+        MotherMentorMotherChildRepository.rebuild(db, CLIENT);
+        MotherMentorMotherClosureRepository.rebuild(db, CLIENT);
     }
 
     @Test

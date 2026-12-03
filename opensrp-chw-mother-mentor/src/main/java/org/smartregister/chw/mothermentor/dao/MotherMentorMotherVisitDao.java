@@ -2,6 +2,7 @@ package org.smartregister.chw.mothermentor.dao;
 
 import android.database.Cursor;
 
+import com.google.gson.JsonParseException;
 import net.zetetic.database.sqlcipher.SQLiteDatabase;
 
 import org.apache.commons.lang3.StringUtils;
@@ -15,6 +16,7 @@ import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 
 import java.util.ArrayList;
@@ -71,7 +73,7 @@ public final class MotherMentorMotherVisitDao {
                     rowDate.isEmpty() && readFrozenLegacy(db, motherId, legacy) != null;
             // Undated projections can reuse the same legacy ID for several wizard enrollments.
             // The raw form ID is canonical, and legacy visits must qualify by their event date.
-            return new Context(latest.id, rowDate.isEmpty() || rowTime == latest.time ? legacyId : "",
+            return new Context(latest.id, rowDate.isEmpty() || rowTime == latest.encounterTime ? legacyId : "",
                     normalizePregnancy(value(original, DBConstants.KEY.PREGNANCY_STATUS)),
                     value(row, DBConstants.KEY.CHILD_DOB),
                     value(original, DBConstants.KEY.CHILD_DOB), familyId,
@@ -117,9 +119,13 @@ public final class MotherMentorMotherVisitDao {
 
     public static boolean belongsToCurrentEnrollment(
             SQLiteDatabase db, String motherId, String eventJson) {
+        return belongsToEnrollment(getContext(db, motherId), eventJson);
+    }
+
+    public static boolean belongsToEnrollment(Context context, String eventJson) {
         if (StringUtils.isBlank(eventJson)) return false;
         try {
-            return belongs(new JSONObject(eventJson), getContext(db, motherId));
+            return belongs(new JSONObject(eventJson), context);
         } catch (JSONException invalid) {
             return false;
         }
@@ -281,12 +287,16 @@ public final class MotherMentorMotherVisitDao {
                     JSONObject event = new JSONObject(text(cursor, DBConstants.KEY.EVENT_JSON));
                     String id = event.optString(DBConstants.KEY.EVENT_FORM_SUBMISSION_ID,
                             text(cursor, DBConstants.KEY.EVENT_FORM_SUBMISSION_ID));
-                    long time = timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP));
-                    if (time == 0)
-                        time = timestamp(text(cursor, DBConstants.KEY.EVENT_DATE_TIMESTAMP));
-                    if (id.isEmpty() || time == 0) continue;
-                    Enrollment next =
-                            new Enrollment(id, time, timestamp(event.opt("version")), event);
+                    String encounterDate = event.optString(DBConstants.KEY.EVENT_DATE_TIMESTAMP);
+                    long encounterTime = timestamp(encounterDate);
+                    if (encounterTime == 0) {
+                        encounterDate = text(cursor, DBConstants.KEY.EVENT_DATE_TIMESTAMP);
+                        encounterTime = timestamp(encounterDate);
+                    }
+                    if (id.isEmpty() || encounterTime == 0) continue;
+                    Enrollment next = new Enrollment(id, encounterTime,
+                            episodeStart(event, encounterDate, encounterTime),
+                            timestamp(event.opt("version")), event);
                     Enrollment old = revisions.get(id);
                     if (old == null || next.version > old.version) revisions.put(id, next);
                 } catch (JSONException ignored) {
@@ -300,6 +310,41 @@ public final class MotherMentorMotherVisitDao {
                                  .thenComparing(enrollment -> enrollment.id)
                                  .reversed());
         return enrollments;
+    }
+
+    private static long episodeStart(JSONObject event, String encounterDate, long encounterTime) {
+        DateTime encounter = new DateTime(encounterTime);
+        try {
+            encounter = DateTime.parse(encounterDate);
+        } catch (IllegalArgumentException ignored) {
+            // Epoch timestamps use the device timezone.
+        }
+        if (encounter.getMillisOfDay() != 0) return encounterTime;
+
+        // The wizard's Today metadata produces midnight. Its creation time restores the
+        // ordering of same-day enrollments and visits without moving a backdated encounter.
+        Object dateCreated = event.opt("dateCreated");
+        long created = timestamp(dateCreated);
+        LocalDate creationDay = new LocalDate(created, encounter.getZone());
+        if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(
+                        event.optString(DBConstants.KEY.EVENT_TYPE))
+                && encounterDate.endsWith("Z") && dateCreated instanceof String
+                && ((String) dateCreated).endsWith("Z")) {
+            // Client-model Date fields are written in local time by the form codec.
+            // Decode them with the same codec before comparing with IIT's offset timestamps.
+            try {
+                Date submitted = JsonFormUtils.gson.fromJson(
+                        JSONObject.quote((String) dateCreated), Date.class);
+                if (submitted != null) {
+                    created = submitted.getTime();
+                    creationDay = new LocalDate(created);
+                }
+            } catch (JsonParseException ignored) {
+                return encounterTime;
+            }
+        }
+        return created > 0 && creationDay.equals(encounter.toLocalDate())
+                ? created : encounterTime;
     }
 
     private static String familyId(SQLiteDatabase db, String motherId) {
@@ -437,12 +482,14 @@ public final class MotherMentorMotherVisitDao {
 
     private static final class Enrollment {
         final String id;
+        final long encounterTime;
         final long time;
         final long version;
         final JSONObject event;
 
-        Enrollment(String id, long time, long version, JSONObject event) {
+        Enrollment(String id, long encounterTime, long time, long version, JSONObject event) {
             this.id = id;
+            this.encounterTime = encounterTime;
             this.time = time;
             this.version = version;
             this.event = event;
