@@ -181,15 +181,10 @@ public class MotherMentorMotherClosureRepositoryTest {
     @Test
     public void wizardReEnrollmentSeparatesLegacyVisitsAndPreservesClosedHistory()
             throws Exception {
-        data.delete("event", null, null);
-        data.execSQL("DROP TABLE ec_mothermentor_enrollment");
-        data.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT,"
-                + " pregnancy_status TEXT, child_dob TEXT, last_interacted_with INTEGER,"
-                + " is_closed INTEGER)");
-        data.execSQL("INSERT INTO ec_mothermentor_enrollment VALUES ('mother','bf','08-08-2026',1,0)");
+        setUndatedEnrollmentProjection();
         String legacy = "legacy:mother";
-        MotherMentorMotherDeliveryRepository.upgrade(db);
         wizardEnrollment("first-wizard", "2026-10-01T08:00:00.000+03:00", "bf", "08-08-2026");
+        MotherMentorMotherDeliveryRepository.upgrade(db);
         visit("dated-history", "dated-history", legacy, "2026-10-01", "2026-10-01",
                 1, true, other());
         visit("prior-day", "prior-day", legacy, "2026-10-03", "2026-10-03T14:00:00.000+03:00",
@@ -242,6 +237,40 @@ public class MotherMentorMotherClosureRepositoryTest {
         assertEquals(6, count("visits"));
         assertFalse(belongs("old-close"));
         assertTrue(MotherMentorChildEidDao.findVisit(db, "old-close").getJson().contains("moved_area"));
+    }
+
+    @Test
+    public void firstRetainedWizardDoesNotInheritAnUndatedClosedLegacyEpisode() throws Exception {
+        setUndatedEnrollmentProjection();
+        MotherMentorMotherDeliveryRepository.upgrade(db);
+        Map<String, String> moved = other();
+        moved.put(MAMA_NOT_FOUND_REASON, "moved_area");
+        visit("legacy-close", "legacy-close", "legacy:mother", "2026-10-04", "2026-10-04",
+                1, true, moved);
+        MotherMentorMotherClosureRepository.upgrade(db);
+        assertEquals("moved_area", column(MAMA_STATUS));
+        assertEquals("08-08-2026", MotherMentorMotherVisitDao.getContext(db, "mother")
+                .getEnrollmentChildDob());
+        assertEquals(0, count("event"));
+
+        wizardEnrollment("new-wizard", "2026-10-04T12:00:00.000+03:00", "pregnant", "");
+        MotherMentorMotherDeliveryRepository.rebuild(db, "mother");
+        MotherMentorMotherClosureRepository.rebuild(db, "mother");
+        assertEquals("new-wizard", MotherMentorMotherVisitDao.getContext(db, "mother").getEnrollmentId());
+        assertFalse(belongs("legacy-close"));
+        assertTrue(MotherMentorMotherVisitDao.getFinalizedVisits(db, "mother", null).isEmpty());
+        assertEquals("0", column(IS_CLOSED));
+        assertEquals("active", column(MAMA_STATUS));
+        assertEquals("pregnant", column(PREGNANCY_STATUS));
+        assertEquals("", column(CHILD_DOB));
+        assertNull(MotherMentorMotherDeliveryRepository.getDeliveryDate(db, "mother"));
+        assertTrue(MotherMentorChildEidDao.findVisit(db, "legacy-close").getJson().contains("moved_area"));
+
+        visit("unambiguous-day", "unambiguous-day", "legacy:mother", "2026-10-05", "2026-10-05",
+                1, true, other());
+        assertTrue(belongs("unambiguous-day"));
+        assertEquals(1, state().getOtherCount());
+        assertFalse(state().isClosed());
     }
 
     @Test
@@ -486,6 +515,15 @@ public class MotherMentorMotherClosureRepositoryTest {
                 .put("obs", obs(values));
         data.execSQL("INSERT INTO event VALUES (?,?,?,?,?)",
                 new Object[] {"mother", encounter, date, source, event.toString()});
+    }
+
+    private void setUndatedEnrollmentProjection() {
+        data.delete("event", null, null);
+        data.execSQL("DROP TABLE ec_mothermentor_enrollment");
+        data.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT,"
+                + " pregnancy_status TEXT, child_dob TEXT, last_interacted_with INTEGER,"
+                + " is_closed INTEGER)");
+        data.execSQL("INSERT INTO ec_mothermentor_enrollment VALUES ('mother','bf','08-08-2026',1,0)");
     }
 
     private boolean belongs(String visitId) {

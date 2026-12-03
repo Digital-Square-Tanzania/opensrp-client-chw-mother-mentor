@@ -56,40 +56,29 @@ public final class MotherMentorMotherVisitDao {
         if (rowDate.isEmpty()) rowDate = value(row, DBConstants.KEY.ENROLLMENT_DATE);
         long rowTime = timestamp(rowDate);
         String legacyId = "legacy:" + motherId + (rowDate.isEmpty() ? "" : ":" + rowDate);
+        String familyId = familyId(db, motherId);
+        Context legacy = new Context(legacyId, legacyId,
+                normalizePregnancy(value(row, DBConstants.KEY.PREGNANCY_STATUS)),
+                value(row, DBConstants.KEY.CHILD_DOB), value(row, DBConstants.KEY.CHILD_DOB),
+                familyId, rowTime);
         List<Enrollment> enrollments = enrollmentsNewestFirst(db, motherId);
         Enrollment latest = enrollments.isEmpty() ? null : enrollments.get(0);
         if (latest != null && rowTime <= latest.time) {
             Map<String, String> original =
                     MotherMentorVisitCompletion.observationValues(latest.event.optJSONArray("obs"));
+            // A retained undated baseline can predate the only raw enrollment still on device.
+            boolean hasUndatedBaseline =
+                    rowDate.isEmpty() && readFrozenLegacy(db, motherId, legacy) != null;
             // Undated projections can reuse the same legacy ID for several wizard enrollments.
             // The raw form ID is canonical, and legacy visits must qualify by their event date.
             return new Context(latest.id, rowDate.isEmpty() || rowTime == latest.time ? legacyId : "",
                     normalizePregnancy(value(original, DBConstants.KEY.PREGNANCY_STATUS)),
                     value(row, DBConstants.KEY.CHILD_DOB),
-                    value(original, DBConstants.KEY.CHILD_DOB), familyId(db, motherId),
-                    latest.time, enrollments.size() == 1);
+                    value(original, DBConstants.KEY.CHILD_DOB), familyId,
+                    latest.time, enrollments.size() == 1 && !hasUndatedBaseline);
         }
-        Context legacy = new Context(legacyId, legacyId,
-                normalizePregnancy(value(row, DBConstants.KEY.PREGNANCY_STATUS)),
-                value(row, DBConstants.KEY.CHILD_DOB), value(row, DBConstants.KEY.CHILD_DOB),
-                familyId(db, motherId), rowTime);
-        if (hasTable(db, Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT)) {
-            try (Cursor cursor = db.rawQuery("SELECT "
-                                 + DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS + ", "
-                                 + DBConstants.KEY.CHILD_DOB + " FROM "
-                                 + Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT + " WHERE "
-                                 + DBConstants.KEY.MAMA_ENROLLMENT_ID + " = ? AND "
-                                 + DBConstants.KEY.BASE_ENTITY_ID + " = ? LIMIT 1",
-                         new String[] {legacyId, motherId})) {
-                if (cursor.moveToFirst()) {
-                    return new Context(legacyId, legacyId,
-                            normalizePregnancy(
-                                    text(cursor, DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS)),
-                            legacy.getChildDob(), text(cursor, DBConstants.KEY.CHILD_DOB),
-                            legacy.getFamilyId(), rowTime);
-                }
-            }
-        }
+        Context frozen = readFrozenLegacy(db, motherId, legacy);
+        if (frozen != null) return frozen;
         for (Visit visit : getFinalizedVisits(db, motherId, null, legacy)) {
             try {
                 Map<String, String> recorded = MotherMentorVisitCompletion.observationValues(
@@ -107,6 +96,23 @@ public final class MotherMentorMotherVisitDao {
             }
         }
         return legacy;
+    }
+
+    private static Context readFrozenLegacy(SQLiteDatabase db, String motherId, Context legacy) {
+        if (!hasTable(db, Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT)) return null;
+        try (Cursor cursor = db.rawQuery("SELECT "
+                             + DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS + ", "
+                             + DBConstants.KEY.CHILD_DOB + " FROM "
+                             + Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT + " WHERE "
+                             + DBConstants.KEY.MAMA_ENROLLMENT_ID + " = ? AND "
+                             + DBConstants.KEY.BASE_ENTITY_ID + " = ? LIMIT 1",
+                     new String[] {legacy.getEnrollmentId(), motherId})) {
+            if (!cursor.moveToFirst()) return null;
+            return new Context(legacy.getEnrollmentId(), legacy.getEnrollmentId(),
+                    normalizePregnancy(text(cursor, DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS)),
+                    legacy.getChildDob(), text(cursor, DBConstants.KEY.CHILD_DOB),
+                    legacy.getFamilyId(), legacy.getEnrollmentTime());
+        }
     }
 
     public static boolean belongsToCurrentEnrollment(
