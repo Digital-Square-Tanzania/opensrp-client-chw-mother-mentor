@@ -160,9 +160,26 @@ public class NCUtils {
     public static void addEvent(AllSharedPreferences allSharedPreferences, Event baseEvent) throws Exception {
         if (baseEvent != null) {
             JsonFormUtils.tagEvent(allSharedPreferences, baseEvent);
-            JSONObject eventJson = new JSONObject(JsonFormUtils.gson.toJson(baseEvent));
+            JSONObject eventJson = visitEventJson(baseEvent);
             getSyncHelper().addEvent(baseEvent.getBaseEntityId(), eventJson);
         }
+    }
+
+    private static JSONObject visitEventJson(Event event) throws JSONException {
+        JSONObject json = new JSONObject(JsonFormUtils.gson.toJson(event));
+        if (MotherMentorFollowUpType.MOTHER_IIT.getEventType().equals(event.getEventType())) {
+            // The generic Date codec writes a literal Z after the local clock. Preserve
+            // the offset for the IIT event that will be read back as a domain DateTime.
+            String offsetFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZZ";
+            if (event.getEventDate() != null) {
+                json.put(DBConstants.KEY.EVENT_DATE_TIMESTAMP,
+                        new DateTime(event.getEventDate()).toString(offsetFormat));
+            }
+            if (event.getDateCreated() != null) {
+                json.put("dateCreated", new DateTime(event.getDateCreated()).toString(offsetFormat));
+            }
+        }
+        return json;
     }
 
     public static void processEvent(String baseEntityID, JSONObject eventJson) throws Exception {
@@ -200,7 +217,7 @@ public class NCUtils {
                 ? event.getEventDate() : new Date());
         visit.setEventId(event.getEventId());
         visit.setFormSubmissionId(event.getFormSubmissionId());
-        visit.setJson(new JSONObject(JsonFormUtils.gson.toJson(event)).toString());
+        visit.setJson(visitEventJson(event).toString());
         visit.setProcessed(false);
         visit.setCreatedAt(new Date());
         visit.setUpdatedAt(new Date());
