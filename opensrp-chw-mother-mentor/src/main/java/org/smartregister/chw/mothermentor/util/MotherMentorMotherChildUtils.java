@@ -45,7 +45,8 @@ public final class MotherMentorMotherChildUtils {
 
     public static boolean isChildField(String key) {
         return MotherMentorDeliveryChildren.SEX.equals(key) || MotherMentorDeliveryChildren.LINK.equals(key)
-                || MotherMentorAwaitedResults.isField(key) || CHILD_FIELDS.contains(key) || ANSWER_FIELDS.contains(key) || MotherMentorMotherBirthTest.isField(key);
+                || MotherMentorAwaitedResults.isField(key) || CHILD_FIELDS.contains(key) || ANSWER_FIELDS.contains(key)
+                || MotherMentorMotherBirthTest.isField(key) || MotherMentorChildFeeding.isAnswerField(key);
     }
 
     public static boolean applies(Map<String, String> values) {

@@ -197,6 +197,10 @@ public final class DBConstants {
         // Mama routine child assessment and serial HEI test observations (#1142).
         public static final String MAMA_CHILD_STATUS = "mama_child_status";
         public static final String MAMA_BREASTFEEDING_STATUS = "mama_breastfeeding_status";
+        public static final String MAMA_CHILD_UNDER_SIX_MONTHS = "mama_child_under_six_months";
+        public static final String MAMA_CHILD_FEEDING_TYPE = "mama_child_feeding_type";
+        public static final String OTHER_FOOD_CHILD_FEEDS = "other_food_child_feeds";
+        public static final String OTHER_FOOD_CHILD_FEEDS_SPECIFY = "other_food_child_feeds_specify";
         public static final String MAMA_TAREHE_ACHA_KUNYONYESHA = "mama_tarehe_acha_kunyonyesha";
         public static final String MAMA_TAREHE_MTOTO_ALIFARIKI = "mama_tarehe_mtoto_alifariki";
         public static final String MAMA_HEI_TEST_DONE = "mama_hei_test_done";

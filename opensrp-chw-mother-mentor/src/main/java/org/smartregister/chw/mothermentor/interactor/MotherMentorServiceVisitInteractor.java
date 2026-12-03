@@ -469,7 +469,7 @@ public class MotherMentorServiceVisitInteractor extends BaseMotherMentorServiceV
                 String current = action.getJsonPayload();
                 boolean matches = StringUtils.isNotBlank(current) && helper.matchesMother(new JSONObject(current), entry);
                 if (!restoring && matches && helper.hasSubmittedAnswers()) continue;
-                String prepared = helper.prepare(entry, answers, child, childCandidates(values, number, count));
+                String prepared = helper.prepare(entry, answers, child, childCandidates(values, number, count), day);
                 String sex = answers.getOrDefault(MotherMentorDeliveryChildren.SEX, child.getSex());
                 action.setDisplayTitle(MotherMentorDeliveryChildren.label(context, number, sex));
                 if (restoring && !answers.isEmpty()) action.setJsonPayload(prepared);

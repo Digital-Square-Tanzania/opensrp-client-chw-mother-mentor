@@ -6,6 +6,12 @@ Android version code.
 
 ## Unreleased
 
+### Added
+
+- Record breast milk only or other feeds for each breastfeeding child under six
+  months at a Mama Kadi visit. Show the saved answers in visit history.
+  [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+
 ## 0.1.69-UCSW-149-HEI-BREASTFEEDING-SNAPSHOT — 2026-11-25
 
 ### Fixed

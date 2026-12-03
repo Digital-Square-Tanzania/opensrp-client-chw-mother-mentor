@@ -188,6 +188,9 @@ public class MotherMentorJsonFormUtils extends org.smartregister.util.JsonFormUt
             for (int x = 0; x < local_fields.length(); x++) {
                 try {
                     JSONObject obj = local_fields.getJSONObject(x);
+                    // Mama Kadi saves these answers as child-numbered observations in prepareEvent.
+                    if (registrationFormParams.getMiddle().optBoolean("mothermentor_child_section")
+                            && MotherMentorChildFeeding.isAnswerField(obj.optString("key"))) continue;
                     // Group linkage uses attendance for relevance. The visit type action records it.
                     if (DBConstants.KEY.ATTENDANCE_TYPE.equals(obj.optString("key"))
                             && "hidden".equals(obj.optString("type"))) {
