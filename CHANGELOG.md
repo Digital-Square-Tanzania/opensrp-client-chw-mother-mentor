@@ -23,6 +23,7 @@ Android version code.
 - Keep older unscoped household strikes outside the active episode when their
   recorded visit day predates enrollment.
   [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)
+- Set the recovery coordinate to `1.0.0-UCSW-429-BETA14-SNAPSHOT` (code 80).
 - Close qualifying uninterrupted strike runs after three calendar months.
   [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)
 - Remove facility receipt date entry and late-result reminders while keeping
