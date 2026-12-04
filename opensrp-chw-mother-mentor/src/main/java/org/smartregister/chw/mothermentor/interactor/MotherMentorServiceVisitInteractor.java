@@ -36,6 +36,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure.VisitOu
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherPregnancyUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherVisitUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorResultReceipt;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.chw.mothermentor.util.NCUtils;
 import org.smartregister.chw.mothermentor.util.VisitUtils;
@@ -361,8 +362,10 @@ public class MotherMentorServiceVisitInteractor extends BaseMotherMentorServiceV
         event.setFormSubmissionId(editedVisit.getFormSubmissionId());
         event.setEventId(editedVisit.getEventId());
         try {
-            Event previous = JsonFormUtils.gson.fromJson(editedVisit.getJson(), Event.class);
+            Event previous = JsonFormUtils.gson.fromJson(StringUtils.defaultIfBlank(
+                    editedVisit.getJson(), editedVisit.getPreProcessedJson()), Event.class);
             if (previous == null) return;
+            MotherMentorResultReceipt.preserve(previous, event);
             if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
             if (StringUtils.isBlank(event.getEventId())) event.setEventId(previous.getEventId());
             event.setVersion(Math.max(event.getVersion(), previous.getVersion() + 1));

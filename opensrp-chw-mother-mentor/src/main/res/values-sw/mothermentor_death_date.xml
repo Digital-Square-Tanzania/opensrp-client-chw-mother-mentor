@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mothermentor_death_date_after_visit">Tarehe ya kifo haiwezi kuwa baada ya tarehe ya tembeleo.</string>
+    <string name="mothermentor_death_date_before_eligibility">Tarehe ya kifo haiwezi kuwa kabla ya tarehe ya kuzaliwa au usajili.</string>
+</resources>

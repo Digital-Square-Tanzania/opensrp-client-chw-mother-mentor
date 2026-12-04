@@ -26,7 +26,6 @@
     <string name="mothermentor_awaited_result">%1$s test result</string>
     <string name="mothermentor_awaited_confirmation_done">Was a confirmatory test performed?</string>
     <string name="mothermentor_awaited_confirmation_result">Confirmatory test result</string>
-    <string name="mothermentor_awaited_receipt">Date the result was received at the facility</string>
     <string name="mothermentor_awaited_yes">Yes</string>
     <string name="mothermentor_awaited_no">No</string>
 </resources>

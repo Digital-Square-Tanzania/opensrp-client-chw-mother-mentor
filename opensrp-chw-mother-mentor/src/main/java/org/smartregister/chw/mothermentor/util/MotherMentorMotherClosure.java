@@ -1,5 +1,7 @@
 package org.smartregister.chw.mothermentor.util;
 
+import org.joda.time.LocalDate;
+
 /** Closure and the consecutive not-found/Other counter for one mother enrollment. */
 public final class MotherMentorMotherClosure {
     public static final String ACTIVE = "active";
@@ -40,18 +42,20 @@ public final class MotherMentorMotherClosure {
     private final int otherCount;
     private final String otherReason;
     private final String newFacility;
+    private final MotherMentorStrikeRun absence;
 
     private MotherMentorMotherClosure(String status, String closedDate, int otherCount,
-            String otherReason, String newFacility) {
+            String otherReason, String newFacility, MotherMentorStrikeRun absence) {
         this.status = status;
         this.closedDate = closedDate;
         this.otherCount = otherCount;
         this.otherReason = otherReason == null ? "" : otherReason;
         this.newFacility = newFacility == null ? "" : newFacility;
+        this.absence = absence;
     }
 
     public static MotherMentorMotherClosure active() {
-        return new MotherMentorMotherClosure(ACTIVE, "", 0, "", "");
+        return new MotherMentorMotherClosure(ACTIVE, "", 0, "", "", MotherMentorStrikeRun.EMPTY);
     }
 
     /** Apply valid finalized evidence, ordered and deduplicated within the current enrollment. */
@@ -61,16 +65,24 @@ public final class MotherMentorMotherClosure {
 
     public MotherMentorMotherClosure advance(VisitOutcome outcome, String serviceDateIso,
             String otherReason, String newFacility) {
+        return advance(outcome, serviceDateIso, otherReason, newFacility, "");
+    }
+
+    public MotherMentorMotherClosure advance(VisitOutcome outcome, String serviceDateIso,
+            String otherReason, String newFacility, String recordedLegacyReason) {
         if (isClosed() || outcome == null) return this;
         int nextCount = outcome == VisitOutcome.NOT_FOUND_OTHER ? otherCount + 1 : 0;
-        String nextStatus = outcome == VisitOutcome.NOT_FOUND_OTHER && nextCount >= 3
+        LocalDate day = MotherMentorStrikeRun.isoDate(serviceDateIso);
+        MotherMentorStrikeRun nextAbsence = absence.advance(outcome == VisitOutcome.NOT_FOUND_OTHER ? outcome.name() : null, day);
+        String nextStatus = outcome == VisitOutcome.NOT_FOUND_OTHER
+                && (nextAbsence.hasElapsed(day) || nextCount >= 3 && NOT_FOUND_OTHER_3.equals(recordedLegacyReason))
                 ? NOT_FOUND_OTHER_3 : outcome.status;
         return new MotherMentorMotherClosure(nextStatus,
                 ACTIVE.equals(nextStatus) ? "" : serviceDateIso, nextCount,
                 outcome == VisitOutcome.NOT_FOUND_OTHER || outcome == VisitOutcome.PREGNANCY_ENDED_OTHER
                         ? otherReason : "",
                 outcome == VisitOutcome.MOVED_AREA || outcome == VisitOutcome.MOVED_FACILITY
-                        ? newFacility : "");
+                        ? newFacility : "", nextAbsence);
     }
 
     public boolean isClosed() {

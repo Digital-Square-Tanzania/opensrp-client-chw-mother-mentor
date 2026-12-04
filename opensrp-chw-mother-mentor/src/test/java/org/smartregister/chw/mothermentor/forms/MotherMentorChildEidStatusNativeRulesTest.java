@@ -61,6 +61,59 @@ public class MotherMentorChildEidStatusNativeRulesTest {
     }
 
     @Test
+    public void deathDateFollowsTheDeathBranchInBothLanguages() throws Exception {
+        for (String language : LANGUAGES) {
+            for (String[] route : new String[][] {
+                    {"mothermentor_visit_type", MAMA_NOT_FOUND_REASON, "mothermentor_mother_visit_relevance.yml"},
+                    {"mothermentor_iit_follow_up_status", IIT_NOT_FOUND_REASON, "mothermentor_iit_status_relevance.yml"},
+                    {"mothermentor_partner_follow_up_status", PARTNER_NOT_FOUND_REASON, "mothermentor_partner_follow_up_workflow.yml"},
+                    {"mothermentor_partner_arrival", PARTNER_NOT_FOUND_REASON, "mothermentor_partner_follow_up_workflow.yml"},
+                    {"mothermentor_followup_visit", FOLLOW_UP_OUTCOME, "mothermentor_followup_visit.yml"},
+                    {"mothermentor_follow_up_status", FOLLOW_UP_STATUS, "mothermentor_death_date_relevance.yml"},
+                    {"mothermentor_child_eid_follow_up_status_legacy", FOLLOW_UP_STATUS, "mothermentor_death_date_relevance.yml"}
+            }) {
+                JSONObject form = form(language, route[0]);
+                JsonFormActivity activity = nativeActivity(form);
+                if ("mothermentor_visit_type".equals(route[0])) {
+                    set(form, ATTENDANCE_TYPE, "repeat");
+                }
+                if (!FOLLOW_UP_STATUS.equals(route[1]) && !FOLLOW_UP_OUTCOME.equals(route[1])) {
+                    set(form, FOLLOW_UP_STATUS, "not_found");
+                }
+                JSONObject date = field(form, MOTHERMENTOR_DEATH_DATE);
+                assertEquals("json.form-sw".equals(language) ? "Tarehe ya kifo" : "Date of death",
+                        date.getString("hint"));
+                assertTrue(date.getJSONObject("v_required").getBoolean("value"));
+                set(form, route[1], FOLLOW_UP_OUTCOME.equals(route[1]) ? "client_deceased" : "deceased");
+                assertTrue(language + ":" + route[0], activity.getRulesEngineFactory()
+                        .getRelevance(nativeFacts(activity, date, route[2]), route[2]));
+                String nonDeathAnswer = FOLLOW_UP_STATUS.equals(route[1]) ? "found"
+                        : FOLLOW_UP_OUTCOME.equals(route[1]) ? "client_not_found" : "other";
+                set(form, route[1], nonDeathAnswer);
+                assertFalse(language + ":" + route[0], activity.getRulesEngineFactory()
+                        .getRelevance(nativeFacts(activity, date, route[2]), route[2]));
+            }
+        }
+    }
+
+    @Test
+    public void notFoundDeathShowsRequiredDateAndOtherReasonsHideIt() throws Exception {
+        for (String language : LANGUAGES) {
+            JSONObject form = form(language, "mothermentor_child_eid_follow_up_status");
+            JsonFormActivity activity = nativeActivity(form);
+            set(form, FOLLOW_UP_STATUS, "not_found");
+            JSONObject death = field(form, MAMA_TAREHE_MTOTO_ALIFARIKI);
+            assertTrue(death.getJSONObject("v_required").getBoolean("value"));
+            for (String option : new String[] {"deceased", "moved_area", "moved_facility", "other"}) {
+                set(form, MTOTO_NOT_FOUND_REASON, option);
+                Facts facts = nativeFacts(activity, death);
+                assertFact(facts, MTOTO_NOT_FOUND_REASON, option);
+                assertEquals(language + ":" + option, "deceased".equals(option), relevant(activity, facts));
+            }
+        }
+    }
+
+    @Test
     public void optionalHeiNumberAndGuidanceFollowTheLiveChildStatusInBothLanguages() throws Exception {
         for (String language : LANGUAGES) {
             JSONObject form = form(language, "mothermentor_child_eid_follow_up_status");
@@ -115,7 +168,7 @@ public class MotherMentorChildEidStatusNativeRulesTest {
             JSONObject form = form(language, "mothermentor_child_eid_follow_up_status");
             assertOptions(form, FOLLOW_UP_STATUS, "found", "not_found");
             assertOptions(form, MAMA_CHILD_STATUS, "alive", "deceased");
-            assertOptions(form, MTOTO_NOT_FOUND_REASON, "moved_area", "moved_facility", "other");
+            assertOptions(form, MTOTO_NOT_FOUND_REASON, "deceased", "moved_area", "moved_facility", "other");
             assertEquals("3", field(form, CHILD_EID_FOLLOW_UP_SCHEMA).getString("value"));
             assertEquals("ui_only", field(form, CHILD_DOB).getString("openmrs_entity"));
             assertEquals("concept", field(form, FOLLOW_UP_MOVED_AREA).getString("openmrs_entity"));

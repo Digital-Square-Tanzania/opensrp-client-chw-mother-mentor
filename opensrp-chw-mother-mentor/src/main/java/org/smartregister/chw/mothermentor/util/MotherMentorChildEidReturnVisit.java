@@ -94,7 +94,6 @@ public final class MotherMentorChildEidReturnVisit {
         if (confirmatorySample) {
             return resolveConfirmatorySample(stage, testDate, value(values, MAMA_HEI_TEST_RESULT));
         }
-        if (!validSavedReceivedDate(values, testDate, day)) return null;
         return resolveInitialResult(stage, testDate, value(values, MAMA_HEI_TEST_RESULT), values, true);
     }
 
@@ -126,7 +125,6 @@ public final class MotherMentorChildEidReturnVisit {
         if (confirming) {
             return confirmed(stage, date, value(values, MTOTO_CONFIRMATORY_RESULT));
         }
-        if (!validSavedReceivedDate(values, date, day)) return null;
         return resolveInitialResult(stage, date, value(values, MTOTO_RECEIVED_RESULT), values, false);
     }
 
@@ -143,10 +141,9 @@ public final class MotherMentorChildEidReturnVisit {
         if (stage == null || date == null || day == null || date.isAfter(day)) return null;
         String state = value(values, MTOTO_RUFAA_STATE_BEFORE);
         if (AWAITING_CONFIRM.equals(state)) {
-            return validSavedReceivedDate(values, date, day) ? resolveConfirmation(stage, date, values) : null;
+            return resolveConfirmation(stage, date, values);
         }
-        if (!AWAITING_RESULT.equals(state) || stage == Stage.EIGHTEEN_MONTHS
-                || !MotherMentorHeiSchedule.validDate(date(values, MTOTO_RESULT_RECEIVED_DATE), date, day)) return null;
+        if (!AWAITING_RESULT.equals(state) || stage == Stage.EIGHTEEN_MONTHS) return null;
         String result = value(values, MTOTO_RECEIVED_RESULT);
         if ("negative".equals(result)) return negative(stage, date);
         return "positive".equals(result) ? resolveConfirmation(stage, date, values) : null;
@@ -178,36 +175,8 @@ public final class MotherMentorChildEidReturnVisit {
         return "yes".equals(done) && availableResult(value(values, MTOTO_CONFIRMATORY_RESULT)) ? "yes" : "no";
     }
 
-    public static boolean requiresReceivedDate(Map<String, String> values) {
-        if (!applies(values)) return false;
-        String state = value(values, MTOTO_RUFAA_STATE_BEFORE);
-        if (REFERRED.equals(state) && "yes".equals(value(values, CHILD_EID_ARRIVED_AT_FACILITY))
-                && "yes".equals(value(values, MAMA_HEI_TEST_DONE))) {
-            return availableResult(value(values, MAMA_HEI_TEST_RESULT));
-        }
-        return AWAITING_RESULT.equals(state) && "yes".equals(value(values, MTOTO_RESULT_RECEIVED))
-                && availableResult(value(values, MTOTO_RECEIVED_RESULT));
-    }
-
     private static boolean availableResult(String result) {
         return "negative".equals(result) || "positive".equals(result);
-    }
-
-    static LocalDate receivedDateMinimum(Map<String, String> values) {
-        return date(values, REFERRED.equals(value(values, MTOTO_RUFAA_STATE_BEFORE))
-                ? MAMA_HEI_TEST_DATE : MTOTO_PENDING_TEST_DATE);
-    }
-
-    public static boolean validReceivedDate(Map<String, String> values, LocalDate day) {
-        LocalDate received = date(values, MTOTO_RESULT_RECEIVED_DATE);
-        return MotherMentorHeiSchedule.validDate(received, receivedDateMinimum(values), day)
-                && !received.isAfter(LocalDate.now());
-    }
-
-    private static boolean validSavedReceivedDate(Map<String, String> values, LocalDate testDate, LocalDate day) {
-        // Earlier versions saved results without recording when the facility received them.
-        return value(values, MTOTO_RESULT_RECEIVED_DATE).isEmpty()
-                || MotherMentorHeiSchedule.validDate(date(values, MTOTO_RESULT_RECEIVED_DATE), testDate, day);
     }
 
     private static Result resolveInitialResult(Stage stage, LocalDate date, String result,
@@ -260,7 +229,6 @@ public final class MotherMentorChildEidReturnVisit {
         if (!awaitingResult) clear(form, MTOTO_RESULT_RECEIVED);
         if (!tested) clear(form, MAMA_HEI_TEST_RESULT);
         if (!hasResult) clear(form, MTOTO_RECEIVED_RESULT);
-        if (!requiresReceivedDate(values)) clear(form, MTOTO_RESULT_RECEIVED_DATE);
         boolean positive = tested && !confirmatorySample && "positive".equals(value(values, MAMA_HEI_TEST_RESULT))
                 || hasResult && "positive".equals(value(values, MTOTO_RECEIVED_RESULT));
         if (!awaitingConfirm && !positive) {
@@ -277,7 +245,7 @@ public final class MotherMentorChildEidReturnVisit {
     }
 
     public static void clearSample(JSONObject form) {
-        clear(form, MAMA_HEI_TEST_DATE, MAMA_HEI_TEST_RESULT, MTOTO_RESULT_RECEIVED_DATE,
+        clear(form, MAMA_HEI_TEST_DATE, MAMA_HEI_TEST_RESULT,
                 MTOTO_CONFIRMATORY_TEST_DONE, MTOTO_CONFIRMATORY_RESULT, MTOTO_CONFIRMATION_RECEIVED);
     }
 

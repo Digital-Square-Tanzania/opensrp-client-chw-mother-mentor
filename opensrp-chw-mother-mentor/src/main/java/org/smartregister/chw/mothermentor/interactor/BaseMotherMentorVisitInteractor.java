@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.VisibleForTesting;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
@@ -20,6 +21,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepo
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.util.AppExecutors;
 import org.smartregister.chw.mothermentor.util.Constants;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorJsonFormUtils;
 import org.smartregister.chw.mothermentor.util.NCUtils;
@@ -101,6 +103,13 @@ public class BaseMotherMentorVisitInteractor implements BaseMotherMentorVisitCon
      */
     @Override
     public MemberObject getMemberClient(String memberID, String profileType) {
+        if (Constants.PROFILE_TYPES.MOTHERMENTOR_HISTORY_PROFILE.equals(profileType)) {
+            for (MotherMentorFollowUpType type : MotherMentorFollowUpType.values()) {
+                if (type.getEventType().equals(getCurrentVisitType())) {
+                    return MotherMentorDao.getFollowUpMemberForHistory(memberID, type);
+                }
+            }
+        }
         return MotherMentorDao.getVisitMember(memberID);
     }
 
@@ -342,6 +351,18 @@ public class BaseMotherMentorVisitInteractor implements BaseMotherMentorVisitCon
     }
 
     protected void assignVisitSource(Event event, @Nullable Visit editedVisit) {
+        if (editedVisit != null && StringUtils.isNotBlank(editedVisit.getFormSubmissionId())
+                && org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils.isDeceased(
+                        editedVisit.getJson())) {
+            event.setFormSubmissionId(editedVisit.getFormSubmissionId());
+            event.setEventId(editedVisit.getEventId());
+            Event previous = new Gson().fromJson(editedVisit.getJson(), Event.class);
+            if (previous != null) {
+                if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
+                event.setVersion(Math.max(event.getVersion(), previous.getVersion() + 1));
+            }
+            return;
+        }
         event.setFormSubmissionId(MotherMentorJsonFormUtils.generateRandomUUIDString());
     }
 
@@ -353,6 +374,22 @@ public class BaseMotherMentorVisitInteractor implements BaseMotherMentorVisitCon
     @VisibleForTesting
     public VisitRepository visitRepository() {
         return MotherMentorLibrary.getInstance().visitRepository();
+    }
+
+    /** Keep one replay identity and occurrence time when replacing a finalized visit's answers. */
+    protected void retainVisitRevision(Event event, Visit editedVisit) {
+        try {
+            Event previous = new Gson().fromJson(StringUtils.defaultIfBlank(
+                    editedVisit.getJson(), editedVisit.getPreProcessedJson()), Event.class);
+            if (previous == null) return;
+            event.setFormSubmissionId(editedVisit.getFormSubmissionId());
+            event.setEventId(editedVisit.getEventId());
+            if (StringUtils.isBlank(event.getEventId())) event.setEventId(previous.getEventId());
+            if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
+            event.setVersion(Math.max(event.getVersion(), previous.getVersion() + 1));
+        } catch (JsonParseException invalid) {
+            Timber.w(invalid, "Unable to restore the original Mother Mentor visit metadata");
+        }
     }
 
     protected void deleteOldVisit(String visitID) {

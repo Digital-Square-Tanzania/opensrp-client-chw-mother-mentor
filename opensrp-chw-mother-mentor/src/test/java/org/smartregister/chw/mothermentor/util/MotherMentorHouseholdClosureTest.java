@@ -31,7 +31,7 @@ public class MotherMentorHouseholdClosureTest {
     }
 
     @Test
-    public void threeHouseClosedVisitsUseTheSpecificReasonBeforeOverallLtfu() {
+    public void threeMonthsOfHouseClosedVisitsUseTheSpecificReasonBeforeOverallLtfu() {
         MotherMentorHouseholdClosure state = MotherMentorHouseholdClosure.active();
         state = missing(state, "house_closed");
         assertFalse(state.isClosed());
@@ -39,17 +39,17 @@ public class MotherMentorHouseholdClosureTest {
         state = missing(state, "house_closed");
         assertFalse(state.isClosed());
         assertCounts(state, 2, 0, 2);
-        state = state.advance("repeat", "not_found", "house_closed", "2026-11-06");
+        state = state.advance("repeat", "not_found", "house_closed", "2027-02-04");
         assertEquals("house_closed_3", state.getStatus());
-        assertEquals("2026-11-06", state.getClosedDate());
+        assertEquals("2027-02-04", state.getClosedDate());
         assertCounts(state, 3, 0, 3);
     }
 
     @Test
-    public void threeOtherVisitsUseTheSpecificReasonBeforeOverallLtfu() {
+    public void threeMonthsOfOtherVisitsUseTheSpecificReasonBeforeOverallLtfu() {
         MotherMentorHouseholdClosure state = MotherMentorHouseholdClosure.active();
         for (int visit = 1; visit <= 3; visit++) {
-            state = missing(state, "other");
+            state = state.advance("repeat", "not_found", "other", visit == 3 ? "2027-02-04" : DATE);
             assertCounts(state, 0, visit, visit);
             assertEquals(visit == 3, state.isClosed());
         }
@@ -63,7 +63,7 @@ public class MotherMentorHouseholdClosureTest {
         state = missing(state, "other");
         assertFalse(state.isClosed());
         assertCounts(state, 0, 1, 2);
-        state = missing(state, "house_closed");
+        state = state.advance("repeat", "not_found", "house_closed", "2027-02-04");
         assertEquals("lost_to_follow_up", state.getStatus());
         assertCounts(state, 1, 0, 3);
     }
@@ -99,9 +99,9 @@ public class MotherMentorHouseholdClosureTest {
         state = state.advance("repeat", "not_found", "house_closed", "2026-11-05");
         assertFalse(state.isClosed());
         assertCounts(state, 2, 0, 2);
-        state = state.advance("repeat", "not_found", "house_closed", "2026-11-06");
+        state = state.advance("repeat", "not_found", "house_closed", "2027-02-04");
         assertEquals("house_closed_3", state.getStatus());
-        assertEquals("2026-11-06", state.getClosedDate());
+        assertEquals("2027-02-04", state.getClosedDate());
     }
 
     @Test

@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
@@ -38,6 +39,7 @@ import org.smartregister.sync.helper.ECSyncHelper;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -94,6 +96,58 @@ public class MotherMentorChildEidReferralRepositoryTest {
 
     @After public void tearDown() { data.close(); }
 
+    @Test public void directPositiveResultQueuesAndReplaysArtHistoryWithoutAFollowUp() throws Exception {
+        LocalDate resultDay = dob.plusDays(21);
+        MotherMentorChildEidRepository.upgradeDirectEnrollmentSchema(db);
+        data.execSQL("INSERT INTO ec_mothermentor_enroll_child_eid (base_entity_id, mother_base_entity_id, "
+                + "child_dob, is_closed, hei_number) VALUES ('child', '', ?, 0, '')",
+                new Object[]{dob.toString()});
+        rawEnrollment("child", Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_CHILD_EID,
+                "direct-episode", dob.plusDays(20), fields(MTOTO_ENTRY_SOURCE, "direct",
+                        MTOTO_ENTRY_TEST, "at_birth", MTOTO_ENTRY_RESULT, "pending",
+                        MTOTO_ENTRY_TEST_DATE, dob.toString(), CHILD_DOB, dob.toString(),
+                        MTOTO_RUFAA_STATE, "awaiting_result", MTOTO_RUFAA_TEST, "at_birth"));
+        MotherMentorChildEidResultEvent.PendingSample pending = MotherMentorChildEidResultEvent.pending(db, "child");
+        assertNotNull(pending);
+        MotherMentorLibrary previous = ReflectionHelpers.getStaticField(MotherMentorLibrary.class, "instance");
+        MotherMentorLibrary library = mock(MotherMentorLibrary.class);
+        org.smartregister.Context context = mock(org.smartregister.Context.class);
+        ECSyncHelper sync = mock(ECSyncHelper.class);
+        when(library.context()).thenReturn(context);
+        when(context.allSharedPreferences()).thenReturn(mock(AllSharedPreferences.class));
+        when(library.getEcSyncHelper()).thenReturn(sync);
+        when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
+        when(library.getSaveDateFormat()).thenReturn("yyyy-MM-dd");
+        doAnswer(call -> {
+            JSONObject event = call.getArgument(1);
+            rawEvent("child", MotherMentorChildEidResultEvent.EVENT_TYPE,
+                    event.getString(EVENT_FORM_SUBMISSION_ID), resultDay, event);
+            return null;
+        }).when(sync).addEvent(eq("child"), any(JSONObject.class));
+        ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", library);
+        try {
+            assertTrue(MotherMentorChildEidResultEvent.save(db, pending, fields(
+                    MTOTO_RECEIVED_RESULT, "positive", CHILD_ART_STARTED, "no",
+                    MTOTO_CONFIRMATORY_TEST_DONE, "no"), resultDay));
+            verify(sync).addEvent(eq("child"), any(JSONObject.class));
+            MotherMentorChildEidRepository.rebuild(db, "child");
+            MotherMentorChildEidRepository.rebuild(db, "child");
+            assertEquals(0, state().getVisitCount());
+            assertEquals("awaiting_confirm", state().getPendingSample().getState());
+            List<Visit> history = MotherMentorChildEidResultEvent.unlinkedArtHistory(db, "child", resultDay);
+            assertEquals(1, history.size());
+            assertNull(history.get(0).getParentVisitID());
+            Map<String, String> answers = MotherMentorChildEidResultEvent.visitAnswers(db, history.get(0));
+            assertEquals(dob.toString(), answers.get(MTOTO_PENDING_TEST_DATE));
+            assertEquals(resultDay.toString(), answers.get(MOTHERMENTOR_VISIT_DATE));
+            assertEquals("positive", answers.get(MTOTO_RECEIVED_RESULT));
+            assertEquals("no", answers.get(CHILD_ART_STARTED));
+            assertFalse(answers.containsKey(MTOTO_RESULT_RECEIVED_DATE));
+        } finally {
+            ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", previous);
+        }
+    }
+
     @Test public void resultDeliveredBeforeItsParentWaitsAndNeverIncrementsVisitCount() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
@@ -144,13 +198,9 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("hei", pending.getSampleSubmissionId());
         assertEquals("sample-source", pending.getParentSubmissionId());
         assertFalse(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative"), sampleDate.plusDays(1)));
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, day.toString()),
-                sampleDate.plusDays(1)));
+                fields(MTOTO_RECEIVED_RESULT, "negative"), day));
         assertTrue(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, sampleDate.toString()),
-                sampleDate.plusDays(1)));
+                fields(MTOTO_RECEIVED_RESULT, "negative"), sampleDate.plusDays(1)));
         rawEnrollment("child", MotherMentorChildEidResultEvent.EVENT_TYPE, "wrong-result", sampleDate.plusDays(1),
                 linkedResult("sample-source", "other-hei", sampleDate, "negative"));
         MotherMentorChildEidRepository.rebuild(db, "child");
@@ -196,7 +246,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertTrue(state().getClinicalState().getTests().get(Stage.NINE_MONTHS).isConfirmed());
     }
 
-    @Test public void documentedPositiveConfirmationRequiresReceiptAndReplaysAsE4() throws Exception {
+    @Test public void documentedPositiveConfirmationWithoutReceiptReplaysAsE4() throws Exception {
         assertDocumentedConfirmation("positive", MotherMentorChildEidExit.E4, true);
     }
 
@@ -246,14 +296,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("attendance-hei", pending.getSampleSubmissionId());
         assertEquals(2, state().getVisitCount());
 
-        Map<String, String> answers = fields(MTOTO_CONFIRMATORY_RESULT, outcome);
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDate.minusDays(1).toString());
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, day.plusDays(1).toString());
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDate.toString());
-        answers.put(MTOTO_CONFIRMATORY_RESULT, "pending");
+        Map<String, String> answers = fields(MTOTO_CONFIRMATORY_RESULT, "pending");
         assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
         answers.put(MTOTO_CONFIRMATORY_RESULT, outcome);
         assertEquals(exit, MotherMentorChildEidResultEvent.preview(db, pending, answers, day));
@@ -305,7 +348,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("attendance-parent", results.get(CHILD_EID_PARENT_SUBMISSION_ID));
         assertEquals("yes", results.get(MTOTO_CONFIRMATORY_TEST_DONE));
         assertEquals(outcome, results.get(MTOTO_CONFIRMATORY_RESULT));
-        assertEquals(confirmationDate.toString(), results.get(MTOTO_RESULT_RECEIVED_DATE));
+        assertFalse(results.containsKey(MTOTO_RESULT_RECEIVED_DATE));
     }
 
     private void saveConfirmationAttendance(LocalDate screeningDate, LocalDate sampleDate, LocalDate visitDate)
@@ -535,7 +578,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("awaiting_confirm", state().getReferralState());
     }
 
-    @Test public void attendanceResetsStrikesAndThirdUniqueNonattendanceClosesOnlyTheChild() throws Exception {
+    @Test public void attendanceResetsStrikesAndThreeMonthsOfNonattendanceClosesOnlyTheChild() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
         visit("agree", "agree", "child", first("agreed"), day, 1, true, false, 9);
@@ -551,7 +594,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(0, state().getNonAttendanceCount());
         for (int index = 3; index <= 5; index++) {
             String id = "strike-" + index;
-            visit(id, id, "child", noAttendance, day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", noAttendance, index == 5 ? day.plusDays(3).plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         MotherMentorChildEidRepository.rebuild(db, "child");
         assertEquals(3, state().getNonAttendanceCount());
@@ -565,12 +608,12 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(2, state().getNonAttendanceCount());
     }
 
-    @Test public void refusalAndNotFoundOtherCloseAtThreeAndSuppressTheOriginalMissedTest() throws Exception {
+    @Test public void refusalAndNotFoundOtherCloseAtThreeMonthsAndSuppressTheOriginalMissedTest() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
         for (int index = 0; index < 3; index++) {
             String id = "refusal-" + index;
-            visit(id, id, "child", first("refused"), day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", first("refused"), index == 2 ? day.plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         MotherMentorChildEidRepository.rebuild(db, "child");
         assertEquals(MotherMentorChildEidExit.E8, state().getVisitExit());
@@ -592,7 +635,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(0, state().getOtherCount());
         for (int index = 2; index <= 4; index++) {
             String id = "other-" + index;
-            visit(id, id, "child", absent, day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", absent, index == 4 ? day.plusDays(2).plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         assertEquals(MotherMentorChildEidExit.E10, state().getVisitExit());
         assertFalse(MotherMentorMotherClosureRepository.getState(db, "mother", null).isClosed());

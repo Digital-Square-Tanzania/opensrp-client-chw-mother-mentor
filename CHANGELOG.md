@@ -4,7 +4,40 @@ Notable changes to the Mother Mentor Android library are recorded here.
 Versions below are Maven snapshot coordinates; `VERSION_CODE` is the library's
 Android version code.
 
-## Unreleased
+## 1.0.1-SNAPSHOT — 2026-12-05
+
+Release the verified Mother Mentor UAT fixes with version code 82. Earlier
+candidate coordinates below document the builds used during verification.
+
+### Added
+
+- Require and retain the date of death in Mama Kadi, Mama IIT, Mtoto EID and
+  Mwenzi visits. Validate the date against birth, enrolment, and the visit day.
+  [CHW #1278](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1278)
+- Choose the optional HEI format from the required maternal CTC answer in
+  direct Mtoto EID enrollment.
+  [CHW #1277](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1277)
+- Record the ART answer per child after a first positive HIV screening and
+  follow up a No answer on later visits until Yes.
+  [CHW #1280](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1280)
+
+### Changed
+
+- Read accepted standalone Negative Child EID screening results from saved
+  enrollment episodes for History. Set the recovery coordinate to
+  `1.0.0-UCSW-429-BETA16-SNAPSHOT` (code 81).
+  [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
+- Keep older unscoped household strikes outside the active episode when their
+  recorded visit day predates enrollment.
+  [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)
+- Set the recovery coordinate to `1.0.0-UCSW-429-BETA14-SNAPSHOT` (code 80).
+- Close qualifying uninterrupted strike runs after three calendar months.
+  [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)
+- Remove facility receipt date entry and late-result reminders while keeping
+  pending results actionable and preserving stored dates.
+  [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
+- Set the batch coordinate to `1.0.0-UCSW-423-UAT-SNAPSHOT` (version code 79).
+  [UCSW-423](https://multica.ai/ucs-workspace/issues/UCSW-423)
 
 ## 1.0.0-SNAPSHOT — 2026-12-04
 

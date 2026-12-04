@@ -49,7 +49,7 @@ public class MotherMentorServiceHistoryTest {
                         + " processed INTEGER)");
         data.execSQL(
                 "CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, art_status TEXT,"
-                        + " art_start_date TEXT)");
+                        + " art_start_date TEXT, last_interacted_with INTEGER)");
         data.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT)");
         MotherMentorLibrary library = mock(MotherMentorLibrary.class);
         Repository repository = mock(Repository.class);
@@ -122,20 +122,20 @@ public class MotherMentorServiceHistoryTest {
                 assertEquals(saved, prepareAttendance(member(CLIENT_ID), form));
             }
         }
-        verifyNoInteractions(cipher);
+        verifyNoServiceHistoryLookup();
     }
 
     @Test
     public void savedRepeatAttendanceRemainsReadOnlyInBothLanguages() throws Exception {
         assertSavedAttendanceReadOnly("repeat", true);
-        verifyNoInteractions(cipher);
+        verifyNoServiceHistoryLookup();
     }
 
     @Test
     public void savedNewAttendanceRemainsEditableInBothLanguages() throws Exception {
         insertVisit(CLIENT_ID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES, 1);
         assertSavedAttendanceReadOnly("new", false);
-        verifyNoInteractions(cipher);
+        verifyNoServiceHistoryLookup();
     }
 
     @Test
@@ -147,6 +147,11 @@ public class MotherMentorServiceHistoryTest {
         assertEquals("", prepareAttendance(member(null), form));
         assertEquals("", prepareAttendance(member(" "), form));
         verifyNoInteractions(cipher);
+    }
+
+    private void verifyNoServiceHistoryLookup() {
+        verify(cipher, never()).rawQuery(
+                anyString(), eq(new String[] {CLIENT_ID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES}));
     }
 
     @Test

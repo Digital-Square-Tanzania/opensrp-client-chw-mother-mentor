@@ -357,26 +357,26 @@ public class MotherMentorPartnerFollowUpDaoTest {
     }
 
     @Test
-    public void referralRoutingAndThreeAttendanceStrikesAgreeWithTheProjectedRegister() throws Exception {
+    public void referralRoutingAndThreeMonthsOfNonattendanceAgreeWithTheProjectedRegister() throws Exception {
         Map<String, String> first = tracingAgreement("agreed");
         first.put(PARTNER_FOLLOW_UP_SCHEMA, "3");
         first.put(PARTNER_TESTING_REFERRAL_GIVEN, "no");
-        addVisit("not-referred", "20-10-2026", true, first);
-        assertEquals("referral", context("2026-10-21 12:00:00").getNextPhase());
+        addVisit("not-referred", "20-07-2026", true, first);
+        assertEquals("referral", context("2026-07-21 12:00:00").getNextPhase());
         assertProjectedPhase("referral");
-        addVisit("still-not-referred", "21-10-2026", true, referralVisit("no"));
-        assertEquals("referral", context("2026-10-22 12:00:00").getNextPhase());
-        addVisit("referred", "22-10-2026", true, referralVisit("yes"));
-        assertTrue(context("2026-10-23 12:00:00").isAttendancePending());
+        addVisit("still-not-referred", "21-07-2026", true, referralVisit("no"));
+        assertEquals("referral", context("2026-07-22 12:00:00").getNextPhase());
+        addVisit("referred", "22-07-2026", true, referralVisit("yes"));
+        assertTrue(context("2026-07-23 12:00:00").isAttendancePending());
         assertProjectedPhase("attendance");
-        for (int day = 23; day <= 25; day++) {
-            addVisit("missed-" + day, day + "-10-2026", true, map(
+        for (int day = 23; day <= 26; day++) {
+            addVisit("missed-" + day, day == 26 ? "23-10-2026" : day + "-07-2026", true, map(
                     FOLLOW_UP_CATEGORY, "PARTNER", PARTNER_LINKAGE_ID, "link-one",
                     PARTNER_FOLLOW_UP_SCHEMA, "3", PARTNER_FOLLOW_UP_PHASE, "attendance",
                     PARTNER_ARRIVED_AT_FACILITY, "no"));
-            if (day < 25) assertTrue(context("2026-10-" + (day + 1) + " 12:00:00").isAttendancePending());
+            if (day < 26) assertTrue(context("2026-07-" + (day + 1) + " 12:00:00").isAttendancePending());
         }
-        assertFalse(active("2026-10-26 12:00:00"));
+        assertFalse(active("2026-10-24 12:00:00"));
         assertEquals("not_attended_3", MotherMentorPartnerClosureRepository.getState(
                 cipher, "partner", null).getStatus());
     }

@@ -107,28 +107,6 @@
         }
       },
       {
-        "key": "mama_tarehe_mtoto_alifariki",
-        "type": "date_picker",
-        "openmrs_entity_parent": "",
-        "openmrs_entity": "concept",
-        "openmrs_entity_id": "mama_tarehe_mtoto_alifariki",
-        "hint": "Tarehe mtoto alipofariki",
-        "max_date": "today",
-        "expanded": false,
-        "display_format": "dd/MM/yyyy",
-        "v_required": {
-          "value": true,
-          "err": "Tafadhali jaza sehemu hii"
-        },
-        "relevance": {
-          "rules-engine": {
-            "ex-rules": {
-              "rules-file": "mothermentor_child_eid_status_relevance.yml"
-            }
-          }
-        }
-      },
-      {
         "key": "mtoto_not_found_reason",
         "type": "native_radio",
         "openmrs_entity_parent": "",
@@ -136,6 +114,14 @@
         "openmrs_entity_id": "mtoto_not_found_reason",
         "label": "Sababu ya kutopatikana",
         "options": [
+          {
+            "key": "deceased",
+            "text": "Amefariki",
+            "value": false,
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "deceased",
+            "openmrs_choice_id": "deceased"
+          },
           {
             "key": "moved_area",
             "text": "Amehama eneo",
@@ -158,6 +144,28 @@
             "openmrs_entity_id": "other"
           }
         ],
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali jaza sehemu hii"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_child_eid_status_relevance.yml"
+            }
+          }
+        }
+      },
+      {
+        "key": "mama_tarehe_mtoto_alifariki",
+        "type": "date_picker",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "mama_tarehe_mtoto_alifariki",
+        "hint": "Tarehe ya kifo",
+        "max_date": "today",
+        "expanded": false,
+        "display_format": "dd/MM/yyyy",
         "v_required": {
           "value": true,
           "err": "Tafadhali jaza sehemu hii"

@@ -6,6 +6,7 @@
     <string name="mothermentor_child_eid_child_status_deceased">Mtoto amefariki</string>
     <string name="mothermentor_child_eid_missing_moved_area">Amehama eneo</string>
     <string name="mothermentor_child_eid_missing_moved_facility">Amehamia kituo kingine</string>
+    <string name="mothermentor_child_eid_missing_deceased">Amefariki</string>
     <string name="mothermentor_child_eid_missing_other">Nyingine (Taja)</string>
     <string name="mothermentor_child_eid_closed_message">Rekodi hii imefungwa; haiwezi kurekodiwa tena.</string>
 </resources>

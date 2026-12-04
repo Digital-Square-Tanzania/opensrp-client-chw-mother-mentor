@@ -29,3 +29,10 @@ priority: 1
 condition: "step1_follow_up_status == 'not_found' && step1_iit_sababu_kutopatikana == 'other'"
 actions:
   - "isRelevant = true"
+---
+name: step1_mothermentor_death_date
+description: Show the required date when the client is recorded as deceased
+priority: 1
+condition: "step1_follow_up_status == 'not_found' && step1_iit_sababu_kutopatikana == 'deceased'"
+actions:
+  - "isRelevant = true"

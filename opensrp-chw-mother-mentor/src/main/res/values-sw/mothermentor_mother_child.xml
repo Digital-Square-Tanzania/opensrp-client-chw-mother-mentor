@@ -26,7 +26,6 @@
     <string name="mothermentor_awaited_result">Majibu ya kipimo cha %1$s</string>
     <string name="mothermentor_awaited_confirmation_done">Kipimo cha uthibitisho kimefanyika?</string>
     <string name="mothermentor_awaited_confirmation_result">Majibu ya kipimo cha uthibitisho</string>
-    <string name="mothermentor_awaited_receipt">Tarehe majibu yalipopokelewa kituoni</string>
     <string name="mothermentor_awaited_yes">Ndiyo</string>
     <string name="mothermentor_awaited_no">Hapana</string>
 </resources>

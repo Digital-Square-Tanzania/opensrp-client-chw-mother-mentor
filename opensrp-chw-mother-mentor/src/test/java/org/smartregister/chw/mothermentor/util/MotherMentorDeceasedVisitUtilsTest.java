@@ -2,6 +2,7 @@ package org.smartregister.chw.mothermentor.util;
 
 import static org.junit.Assert.*;
 
+import org.joda.time.LocalDate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
@@ -154,6 +155,41 @@ public class MotherMentorDeceasedVisitUtilsTest {
             assertNull(value, date(value));
         }
         assertEquals(date("2026-10-25"), date("25-10-2026"));
+    }
+
+    @Test
+    public void enteredDateAndClosureDayAreIndependentAcrossCalendarFormats() throws Exception {
+        JSONObject visit = new JSONObject(event(DBConstants.KEY.MOTHERMENTOR_DEATH_DATE, "10/10/2026"));
+        visit.getJSONArray("obs").put(observation(DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, "25-10-2026"));
+        assertEquals(date("2026-10-10"),
+                MotherMentorDeceasedVisitUtils.getRecordedDate(visit.toString(), null));
+        assertEquals(date("2026-10-25"),
+                MotherMentorDeceasedVisitUtils.getServiceDate(visit.toString(), null));
+    }
+
+    @Test
+    public void deathDateMustBeOnOrBetweenTheLaterLowerBoundAndVisit() {
+        LocalDate birth = new LocalDate(2018, 2, 1);
+        LocalDate enrolment = new LocalDate(2026, 6, 1);
+        LocalDate visit = new LocalDate(2026, 6, 8);
+        LocalDate earliest = MotherMentorDeceasedVisitUtils.laterDate(birth, enrolment);
+        for (String invalid : new String[] {null, "", "2018-01-31", "31/05/2026", "2026-06-09", "31-06-2026"}) {
+            assertFalse(invalid, MotherMentorDeceasedVisitUtils.validDeathDate(invalid, earliest, visit));
+        }
+        assertTrue(MotherMentorDeceasedVisitUtils.validDeathDate("01-06-2026", earliest, visit));
+        assertTrue(MotherMentorDeceasedVisitUtils.validDeathDate("08/06/2026", earliest, visit));
+    }
+
+    @Test
+    public void childNotFoundDeathUsesTheExistingChildDateKey() throws Exception {
+        JSONObject child = new JSONObject()
+                .put("eventType", MotherMentorFollowUpType.CHILD_EID.getEventType())
+                .put("obs", new JSONArray().put(observation(DBConstants.KEY.FOLLOW_UP_STATUS, "not_found"))
+                        .put(observation(DBConstants.KEY.MTOTO_NOT_FOUND_REASON, "deceased"))
+                        .put(observation(DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI, "03-06-2026")));
+        assertTrue(MotherMentorDeceasedVisitUtils.isDeceased(child.toString()));
+        assertEquals(date("2026-06-03"),
+                MotherMentorDeceasedVisitUtils.getRecordedDate(child.toString(), null));
     }
 
     private static String event(String key, String value) throws Exception {

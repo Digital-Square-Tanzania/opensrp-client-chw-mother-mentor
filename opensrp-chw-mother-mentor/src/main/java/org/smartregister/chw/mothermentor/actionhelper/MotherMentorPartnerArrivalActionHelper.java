@@ -6,6 +6,9 @@ import com.vijay.jsonwizard.utils.FormUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.joda.time.LocalDate;
+import org.smartregister.chw.mothermentor.domain.MemberObject;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
@@ -14,7 +17,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitU
 
 import timber.log.Timber;
 
-public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActionHelper {
+public class MotherMentorPartnerArrivalActionHelper extends MotherMentorDeathDateActionHelper {
     private final Runnable onArrivalChanged;
 
     public MotherMentorPartnerArrivalActionHelper() {
@@ -22,6 +25,11 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
     }
 
     public MotherMentorPartnerArrivalActionHelper(Runnable onArrivalChanged) {
+        this(onArrivalChanged, null, null);
+    }
+
+    public MotherMentorPartnerArrivalActionHelper(Runnable onArrivalChanged, MemberObject member, LocalDate visitDay) {
+        super(member, visitDay, MotherMentorFollowUpType.PARTNER);
         this.onArrivalChanged = onArrivalChanged;
     }
 
@@ -30,14 +38,15 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
         if (StringUtils.isBlank(sourceForm)) return null;
         try {
             JSONObject form = new JSONObject(sourceForm);
+            prepareDeathDate(form);
             JSONObject status = FormUtils.getFieldFromForm(form, DBConstants.KEY.FOLLOW_UP_STATUS);
             String attendance = JsonFormUtils.getValue(form, DBConstants.KEY.PARTNER_ARRIVED_AT_FACILITY);
             // Restored attendance-only answers imply that the partner was found.
             if (status != null && StringUtils.isBlank(status.optString(JsonFormConstants.VALUE))
                     && ("yes".equals(attendance) || "no".equals(attendance))) {
                 status.put(JsonFormConstants.VALUE, "found");
-                return form.toString();
             }
+            return form.toString();
         } catch (JSONException e) {
             Timber.e(e, "Unable to restore partner attendance");
         }
@@ -71,7 +80,8 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
         String status = getValue(DBConstants.KEY.FOLLOW_UP_STATUS);
         if ("not_found".equals(status)) {
-            return completed(MotherMentorPartnerFollowUpVisitUtils.isCurrentNotFoundComplete(
+            return completed(completeDeathDate(getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON))
+                    && MotherMentorPartnerFollowUpVisitUtils.isCurrentNotFoundComplete(
                     getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON),
                     getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER),
                     getValue(DBConstants.KEY.FOLLOW_UP_MOVED_AREA),
@@ -90,6 +100,7 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
         boolean found = "found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS));
         String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
                 ? getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON) : null;
+        if (!"deceased".equals(reason)) source = clearField(source, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE);
         if (!MotherMentorPartnerClosure.MOVED.equals(reason)) {
             source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
         }

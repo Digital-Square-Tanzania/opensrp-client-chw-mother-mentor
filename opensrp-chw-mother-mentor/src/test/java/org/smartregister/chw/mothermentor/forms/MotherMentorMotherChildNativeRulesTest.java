@@ -85,16 +85,14 @@ public class MotherMentorMotherChildNativeRulesTest {
             nativeForm.answer(MAMA_HEI_TEST_DONE, "yes");
             assertFalse(nativeForm.relevant(MAMA_HEI_TEST_TYPE_CHOICE));
             assertTrue(nativeForm.relevant(MAMA_HEI_TEST_DATE));
+            assertFalse(FormUtils.getFieldFromForm(nativeForm.form, MAMA_HEI_TEST_RECEIVED_DATE).has("key"));
+            assertFalse(FormUtils.getFieldFromForm(nativeForm.form, MAMA_BIRTH_TEST_RECEIVED_DATE).has("key"));
             assertTrue(nativeForm.relevant(MAMA_HEI_TEST_RESULT));
-            assertFalse(nativeForm.relevant(MAMA_HEI_TEST_RECEIVED_DATE));
             nativeForm.answer(MAMA_HEI_TEST_RESULT, "positive");
-            assertTrue(nativeForm.relevant(MAMA_HEI_TEST_RECEIVED_DATE));
             assertTrue(nativeForm.relevant(MAMA_HEI_CONFIRMATORY_TEST_DONE));
             nativeForm.answer(MAMA_HEI_TEST_RESULT, "negative");
-            assertTrue(nativeForm.relevant(MAMA_HEI_TEST_RECEIVED_DATE));
             assertFalse(nativeForm.relevant(MAMA_HEI_CONFIRMATORY_TEST_DONE));
             nativeForm.answer(MAMA_HEI_TEST_RESULT, "pending");
-            assertFalse(nativeForm.relevant(MAMA_HEI_TEST_RECEIVED_DATE));
             nativeForm.answer(MAMA_HEI_TEST_DONE, "no");
             assertFalse(nativeForm.relevant(MAMA_HEI_TEST_DATE));
             assertFalse(nativeForm.relevant(MAMA_HEI_TEST_RESULT));

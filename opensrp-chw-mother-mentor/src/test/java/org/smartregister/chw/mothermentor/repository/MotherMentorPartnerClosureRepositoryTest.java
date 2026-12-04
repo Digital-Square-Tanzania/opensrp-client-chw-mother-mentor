@@ -187,9 +187,9 @@ public class MotherMentorPartnerClosureRepositoryTest {
     @Test
     public void duplicateIdentityCannotCountTwiceAndMixedReasonsCloseOnlyOverallCounter()
             throws Exception {
-        rawVisit("one", "duplicate", "01-10-2026", 1, notFound("travelled"), true);
-        rawVisit("copy", "duplicate", "01-10-2026", 1, notFound("travelled"), true);
-        rawVisit("two", "two", "02-10-2026", 1, notFound("other"), true);
+        rawVisit("one", "duplicate", "01-07-2026", 1, notFound("travelled"), true);
+        rawVisit("copy", "duplicate", "01-07-2026", 1, notFound("travelled"), true);
+        rawVisit("two", "two", "02-07-2026", 1, notFound("other"), true);
         rawVisit("three", "three", "03-10-2026", 1, notFound("travelled"), true);
         MotherMentorPartnerClosureRepository.upgrade(cipher);
         assertEquals("lost_to_follow_up", state().getStatus());
@@ -199,17 +199,17 @@ public class MotherMentorPartnerClosureRepositoryTest {
     }
 
     @Test
-    public void postAcceptanceReplaysThreeFinalizedDistinctNotFoundVisits() throws Exception {
+    public void postAcceptanceReplaysThreeMonthsOfNotFoundVisits() throws Exception {
         Map<String, String> travel = notFound("travelled");
         travel.put(PARTNER_FOLLOW_UP_SCHEMA, "3");
         travel.put(PARTNER_FOLLOW_UP_PHASE, "attendance");
         Map<String, String> other = new LinkedHashMap<>(travel);
         other.put(PARTNER_NOT_FOUND_REASON, "other");
         rawVisit("third", "third", "03-10-2026", 1, travel, true);
-        rawVisit("draft", "draft", "02-10-2026", 1, travel, false);
-        rawVisit("copy", "second", "02-10-2026", 1, other, true);
-        rawVisit("second", "second", "02-10-2026", 1, other, true);
-        rawVisit("first", "first", "01-10-2026", 1, travel, true);
+        rawVisit("draft", "draft", "02-07-2026", 1, travel, false);
+        rawVisit("copy", "second", "02-07-2026", 1, other, true);
+        rawVisit("second", "second", "02-07-2026", 1, other, true);
+        rawVisit("first", "first", "01-07-2026", 1, travel, true);
         insert(FOLLOWUPS, map(BASE_ENTITY_ID, "third", ENTITY_ID, "partner"));
         MotherMentorPartnerClosureRepository.upgrade(cipher);
         assertEquals("lost_to_follow_up", state().getStatus());
@@ -272,7 +272,7 @@ public class MotherMentorPartnerClosureRepositoryTest {
         outcome.put(PARTNER_FOLLOW_UP_PHASE, "attendance");
         for (int day = 1; day <= 3; day++) {
             String id = "visit-" + day;
-            rawVisit(id, id, "0" + day + "-10-2026", 1, outcome, true);
+            rawVisit(id, id, "0" + day + (day < 3 ? "-07-2026" : "-10-2026"), 1, outcome, true);
             insert(FOLLOWUPS, map(BASE_ENTITY_ID, id, ENTITY_ID, "partner"));
         }
         MotherMentorPartnerClosureRepository.upgrade(cipher);

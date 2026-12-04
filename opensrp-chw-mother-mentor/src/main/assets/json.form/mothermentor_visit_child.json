@@ -218,7 +218,7 @@
         "openmrs_entity_parent": "",
         "openmrs_entity": "concept",
         "openmrs_entity_id": "mama_tarehe_mtoto_alifariki",
-        "hint": "Date the child died",
+        "hint": "Date of death",
         "max_date": "today",
         "expanded": false,
         "display_format": "dd/MM/yyyy",
@@ -574,28 +574,6 @@
         }
       },
       {
-        "key": "mama_birth_test_received_date",
-        "type": "date_picker",
-        "openmrs_entity_parent": "",
-        "openmrs_entity": "concept",
-        "openmrs_entity_id": "mama_birth_test_received_date",
-        "hint": "Date results were received at the facility",
-        "max_date": "today",
-        "expanded": false,
-        "display_format": "dd/MM/yyyy",
-        "v_required": {
-          "value": true,
-          "err": "Enter the date the results were received at the facility"
-        },
-        "relevance": {
-          "rules-engine": {
-            "ex-rules": {
-              "rules-file": "mothermentor_mother_birth_test_relevance.yml"
-            }
-          }
-        }
-      },
-      {
         "key": "mama_birth_test_pending_note",
         "type": "label",
         "text": "Follow up the results at the facility.",
@@ -850,28 +828,6 @@
         "openmrs_entity": "ui_only",
         "openmrs_entity_id": "mama_hei_test_pending_note",
         "openmrs_entity_parent": "",
-        "relevance": {
-          "rules-engine": {
-            "ex-rules": {
-              "rules-file": "mothermentor_mother_child_relevance.yml"
-            }
-          }
-        }
-      },
-      {
-        "key": "mama_hei_test_received_date",
-        "type": "date_picker",
-        "openmrs_entity_parent": "",
-        "openmrs_entity": "concept",
-        "openmrs_entity_id": "mama_hei_test_received_date",
-        "hint": "Date results were received at the facility",
-        "max_date": "today",
-        "expanded": false,
-        "display_format": "dd/MM/yyyy",
-        "v_required": {
-          "value": true,
-          "err": "Enter the date the results were received at the facility"
-        },
         "relevance": {
           "rules-engine": {
             "ex-rules": {

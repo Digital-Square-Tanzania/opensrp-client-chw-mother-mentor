@@ -9,6 +9,7 @@
       {"key":"transferred_facility","text":"Moved to another facility","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"transferred_facility"},
       {"key":"refused_return","text":"Refused to return","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"refused_return"},
       {"key":"under_follow_up","text":"Still being followed up","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"under_follow_up"}
-    ],"v_required":{"value":"true","err":"Please select an answer"}}
+    ],"v_required":{"value":"true","err":"Please select an answer"}},
+    {"key":"mothermentor_death_date","type":"date_picker","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"mothermentor_death_date","hint":"Date of death","max_date":"today","expanded":false,"display_format":"dd/MM/yyyy","v_required":{"value":true,"err":"Enter the date of death"},"relevance":{"rules-engine":{"ex-rules":{"rules-file":"mothermentor_death_date_relevance.yml"}}}}
   ]}
 }

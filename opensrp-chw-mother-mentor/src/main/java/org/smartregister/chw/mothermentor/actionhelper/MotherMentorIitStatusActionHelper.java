@@ -1,6 +1,9 @@
 package org.smartregister.chw.mothermentor.actionhelper;
 
 import org.apache.commons.lang3.StringUtils;
+import org.joda.time.LocalDate;
+import org.smartregister.chw.mothermentor.domain.MemberObject;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorIitRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
@@ -9,10 +12,15 @@ import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
 import java.util.HashMap;
 import java.util.Map;
 
-public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHelper {
+public class MotherMentorIitStatusActionHelper extends MotherMentorDeathDateActionHelper {
     private final Runnable onStatusChanged;
 
     public MotherMentorIitStatusActionHelper(Runnable onStatusChanged) {
+        this(onStatusChanged, null, null);
+    }
+
+    public MotherMentorIitStatusActionHelper(Runnable onStatusChanged, MemberObject member, LocalDate visitDay) {
+        super(member, visitDay, MotherMentorFollowUpType.MOTHER_IIT);
         this.onStatusChanged = onStatusChanged;
     }
 
@@ -43,13 +51,16 @@ public class MotherMentorIitStatusActionHelper extends BaseMotherMentorActionHel
                 DBConstants.KEY.IIT_KITUO_KIPYA}) {
             values.put(key, getValue(key));
         }
-        return completed(MotherMentorIitRepository.isStatusComplete(values));
+        return completed(MotherMentorIitRepository.isStatusComplete(values)
+                && (!"not_found".equals(values.get(DBConstants.KEY.FOLLOW_UP_STATUS))
+                        || completeDeathDate(values.get(DBConstants.KEY.IIT_NOT_FOUND_REASON))));
     }
 
     @Override
     public String postProcess(String source) {
         String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
                 ? getValue(DBConstants.KEY.IIT_NOT_FOUND_REASON) : null;
+        if (!"deceased".equals(reason)) source = clearField(source, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE);
         if (reason == null) source = clearField(source, DBConstants.KEY.IIT_NOT_FOUND_REASON);
         if (!"moved_area".equals(reason)) source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
         if (!"moved_facility".equals(reason)) source = clearField(source, DBConstants.KEY.IIT_KITUO_KIPYA);

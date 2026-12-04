@@ -6,6 +6,9 @@ import android.database.Cursor;
 import net.zetetic.database.sqlcipher.SQLiteDatabase;
 
 import org.apache.commons.lang3.StringUtils;
+import org.joda.time.LocalDate;
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
 import org.smartregister.chw.mothermentor.domain.Visit;
@@ -694,6 +697,61 @@ public class MotherMentorDao extends AbstractDao {
     public static Date getClientDeathDate(String baseEntityId) {
         ClientDeath death = findClientDeath(baseEntityId);
         return death == null ? null : death.date;
+    }
+
+    /** The profile's standalone legacy follow-up has a raw event and no sectioned visit. */
+    public static JSONObject findLegacyFollowUpDeath(String baseEntityId) throws JSONException {
+        if (StringUtils.isBlank(baseEntityId)) return null;
+        String sql = "SELECT " + DBConstants.KEY.EVENT_JSON + " FROM event WHERE "
+                + DBConstants.KEY.EVENT_BASE_ENTITY_ID + " = ? AND " + DBConstants.KEY.EVENT_TYPE + " = ?";
+        JSONObject latest = null;
+        try (Cursor cursor = readableDatabase().rawQuery(sql, new String[] {baseEntityId,
+                Constants.EVENT_TYPE.MOTHER_MENTOR_FOLLOW_UP_VISIT})) {
+            while (cursor.moveToNext()) {
+                JSONObject event = new JSONObject(cursor.getString(0));
+                Map<String, String> values = MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs"));
+                if (!event.optBoolean("voided") && "client_deceased".equals(values.get(DBConstants.KEY.FOLLOW_UP_OUTCOME))
+                        && values.containsKey(DBConstants.KEY.MOTHERMENTOR_DEATH_DATE)
+                        && (latest == null || event.optLong("version") > latest.optLong("version"))) {
+                    latest = event;
+                }
+            }
+        }
+        return latest;
+    }
+
+    /** Returns the encounter day of the shared death record for Mother Mentor closure displays. */
+    public static LocalDate getDeathRecordedOn(String baseEntityId) {
+        if (StringUtils.isBlank(baseEntityId)) return null;
+        return getDeathRecordedOn(readableDatabase(), baseEntityId);
+    }
+
+    public static LocalDate getDeathRecordedOn(SQLiteDatabase database, String baseEntityId) {
+        if (!MotherMentorChildEidDao.hasTable(database, "event")) return null;
+        String sql = "SELECT " + DBConstants.KEY.EVENT_JSON + " FROM event WHERE "
+                + DBConstants.KEY.EVENT_BASE_ENTITY_ID + " = ? AND " + DBConstants.KEY.EVENT_TYPE
+                + " IN ('Remove Family Member', 'Remove Child Under 5')";
+        LocalDate earliest = null;
+        try (Cursor cursor = database.rawQuery(sql, new String[] {baseEntityId})) {
+            while (cursor.moveToNext()) {
+                String json = cursor.getString(0);
+                JSONObject event = new JSONObject(json);
+                if (event.optBoolean("voided")) continue;
+                Map<String, String> values = MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs"));
+                if (MotherMentorDeceasedVisitUtils.deathDay(values.get(DBConstants.KEY.DOD)) == null
+                        && MotherMentorDeceasedVisitUtils.deathDay(values.get(DBConstants.KEY.DATE_DIED)) == null) {
+                    continue;
+                }
+                Date serviceDate = MotherMentorDeceasedVisitUtils.getServiceDate(json, null);
+                if (serviceDate != null) {
+                    LocalDate day = LocalDate.fromDateFields(serviceDate);
+                    if (earliest == null || day.isBefore(earliest)) earliest = day;
+                }
+            }
+        } catch (JSONException e) {
+            Timber.w(e, "Unable to read the shared death encounter");
+        }
+        return earliest;
     }
 
     /** Prevents another Remove Family Member event when the shared death record already exists. */
@@ -1575,6 +1633,11 @@ public class MotherMentorDao extends AbstractDao {
         if (StringUtils.isBlank(baseEntityID)) return null;
         return getSecondaryEnrollmentMember(
                 baseEntityID, Constants.TABLES.MOTHERMENTOR_ENROLL_PARTNER, true);
+    }
+
+    public static MemberObject getFollowUpMemberForHistory(String baseEntityId, MotherMentorFollowUpType type) {
+        return StringUtils.isBlank(baseEntityId) ? null
+                : getSecondaryEnrollmentMember(baseEntityId, type.getEnrollmentTable(), true);
     }
 
     private static MemberObject getSecondaryEnrollmentMember(

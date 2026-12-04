@@ -18,6 +18,7 @@ import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
@@ -26,6 +27,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherPregnancyUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorStrikeRun;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.clientandeventmodel.Event;
 import org.smartregister.clientandeventmodel.Obs;
@@ -152,6 +154,25 @@ public final class MotherMentorChildEidRepository {
         return state(db, childId, excludedVisitId, assessmentDate, null);
     }
 
+    static List<Visit> unlinkedNegativeHistory(SQLiteDatabase db, String childId, LocalDate day) {
+        Set<String> episodesWithNegativeResults = new LinkedHashSet<>();
+        for (Visit visit : MotherMentorChildEidResultEvent.standaloneEvents(db, childId, day)) {
+            Map<String, String> answers = MotherMentorChildEidResultEvent.answers(MotherMentorChildEidDao.json(visit));
+            if (isNegativeScreening(answers)) {
+                episodesWithNegativeResults.add(value(answers, DBConstants.KEY.MTOTO_ENROLLMENT_ID));
+            }
+        }
+        List<Visit> history = new ArrayList<>();
+        if (episodesWithNegativeResults.isEmpty()) return history;
+        // Replay durable events so a result already saved by an older build appears on reopen.
+        for (MotherMentorChildEidDao.Enrollment episode : MotherMentorChildEidDao.enrollmentHistory(db, childId, day)) {
+            if (!episodesWithNegativeResults.contains(episode.id)) continue;
+            Visit result = state(db, childId, null, day, null, episode).unlinkedNegativeResult;
+            if (result != null) history.add(result);
+        }
+        return history;
+    }
+
     public static State getStateBeforeVisit(SQLiteDatabase db, String childId, String visitId) {
         Visit before = MotherMentorChildEidDao.findVisit(db, visitId);
         if (before == null || !childId.equals(before.getBaseEntityId())
@@ -175,8 +196,8 @@ public final class MotherMentorChildEidRepository {
         MotherMentorChildEidDao.Enrollment episode = selectedEpisode == null
                 ? MotherMentorChildEidDao.latestEnrollment(db, childId, day, taggedEpisode) : selectedEpisode;
         Map<String, String> original = Collections.emptyMap();
+        Map<String, String> projected = enrollment;
         if (!episode.id.isEmpty()) {
-            Map<String, String> projected = enrollment;
             enrollment = new LinkedHashMap<>(projected);
             original = MotherMentorVisitCompletion.observationValues(episode.json.optJSONArray("obs"));
             for (String key : COLUMNS) {
@@ -209,7 +230,7 @@ public final class MotherMentorChildEidRepository {
         if (before != null) history.removeIf(item -> MotherMentorChildEidDao.compareChronology(item, before) >= 0);
         state.visits = Collections.unmodifiableList(history);
         state.visitCount = history.size();
-        replayReferrals(db, state, day, before);
+        replayReferrals(db, state, day, before, projected);
         if (before == null && !state.isClosed() && !state.getMotherId().isEmpty()) closeFromMother(db, state);
         return state;
     }
@@ -263,7 +284,8 @@ public final class MotherMentorChildEidRepository {
                 state.childId, source, source, source, stage, sampleDate, state.getReferralState(), null);
     }
 
-    private static void replayReferrals(SQLiteDatabase db, State state, LocalDate asOf, Visit before) {
+    private static void replayReferrals(SQLiteDatabase db, State state, LocalDate asOf, Visit before,
+            Map<String, String> projected) {
         // A legacy projection without its enrollment event is not an immutable replay baseline.
         if (state.episode.id.isEmpty()) return;
         List<Visit> evidence = new ArrayList<>(state.visits);
@@ -287,7 +309,15 @@ public final class MotherMentorChildEidRepository {
                         && (MotherMentorChildEidReturnVisit.AWAITING_RESULT.equals(prior)
                             || MotherMentorChildEidReturnVisit.AWAITING_CONFIRM.equals(prior))
                         && (state.pendingSample == null || !state.pendingSample.matches(answers))) continue;
+                if (state.getEnrollmentId().equals(value(projected, DBConstants.KEY.MTOTO_ENROLLMENT_ID))
+                        && MotherMentorChildEidExit.CHILD_VISIT.equals(value(projected, DBConstants.KEY.MTOTO_EXIT_SOURCE))) {
+                    state.recordedLegacyReason = MotherMentorStrikeHistory.recordedReason(
+                            event.optInt("clientApplicationVersion"), day.toString(),
+                            value(projected, DBConstants.KEY.MTOTO_TAREHE_YA_KUFUNGWA),
+                            value(projected, DBConstants.KEY.MTOTO_STATUS));
+                }
                 applyVisit(state, answers, clinical, day);
+                state.recordedLegacyReason = "";
                 updatePendingSample(state, visit, answers, prior);
             }
             if (state.exit != null) {
@@ -338,12 +368,25 @@ public final class MotherMentorChildEidRepository {
         for (Visit parent : state.visits) {
             if (pending.getParentSubmissionId().equals(MotherMentorChildEidDao.sourceIdentity(parent))) {
                 visit.setParentVisitID(parent.getVisitId());
-                state.acceptedResults.add(visit);
                 break;
             }
         }
+        state.recordStrike(null, day, answers);
+        boolean fromDirectEnrollment = state.isDirectEnrollment()
+                && pending.getParentSubmissionId().equals(state.getEnrollmentId());
+        if (visit.getParentVisitID() != null || (fromDirectEnrollment
+                && !MotherMentorChildArt.answer(answers.get(DBConstants.KEY.CHILD_ART_STARTED)).isEmpty())) {
+            state.acceptedResults.add(visit);
+        } else if (fromDirectEnrollment && isNegativeScreening(answers)) {
+            state.unlinkedNegativeResult = visit;
+        }
         applyResult(state, answers, state.clinical, day, result);
         updatePendingSample(state, visit, answers, pending.getState());
+    }
+
+    private static boolean isNegativeScreening(Map<String, String> answers) {
+        return MotherMentorChildEidReturnVisit.AWAITING_RESULT.equals(value(answers, DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE))
+                && "negative".equals(value(answers, DBConstants.KEY.MTOTO_RECEIVED_RESULT));
     }
 
     /** Uses the same state machine for the unsaved confirmation and finalized visits. */
@@ -363,12 +406,11 @@ public final class MotherMentorChildEidRepository {
         String status = value(answers, DBConstants.KEY.FOLLOW_UP_STATUS);
         if ("not_found".equals(status)) {
             switch (value(answers, DBConstants.KEY.MTOTO_NOT_FOUND_REASON)) {
+                case "deceased": state.close(MotherMentorChildEidExit.E5, day, answers); break;
                 case "moved_area": state.close(MotherMentorChildEidExit.E6, day, answers); break;
                 case "moved_facility": state.close(MotherMentorChildEidExit.E7, day, answers); break;
                 case "other":
-                    if (state.increment(DBConstants.KEY.MTOTO_COUNTER_NYINGINE) >= 3) {
-                        state.close(MotherMentorChildEidExit.E10, day, answers);
-                    }
+                    state.recordStrike(MotherMentorChildEidExit.E10, day, answers);
                     break;
                 default: break;
             }
@@ -394,23 +436,18 @@ public final class MotherMentorChildEidRepository {
         }
         if (!MotherMentorChildEidHeiUtils.isComplete(answers,
                 clinical.getChildDob(), day, clinical.getSamplingHistory(), before)) return;
-        state.enrollment.put(DBConstants.KEY.MTOTO_COUNTER_NYINGINE, "0");
         boolean confirmation = MotherMentorChildEidDirectEnrollment.CONFIRMATION_NEEDED.equals(before);
         if (!"none".equals(before) && !confirmation) return;
         if (confirmation && Stage.fromCode(state.getReferralTest())
                 != Stage.fromCode(value(answers, DBConstants.KEY.MTOTO_RUFAA_TEST))) return;
         String agreement = value(answers, DBConstants.KEY.MTOTO_REFERRAL_AGREEMENT);
-        if ("refused".equals(agreement)) {
-            if (state.increment(DBConstants.KEY.MTOTO_COUNTER_AMEKATAA) >= 3) {
-                state.close(MotherMentorChildEidExit.E8, day, answers);
-            }
-        } else if ("agreed".equals(agreement)) {
+        state.recordStrike("refused".equals(agreement) ? MotherMentorChildEidExit.E8 : null, day, answers);
+        if ("agreed".equals(agreement)) {
             state.enrollment.put(DBConstants.KEY.MTOTO_RUFAA_STATE, confirmation
                     ? MotherMentorChildEidDirectEnrollment.CONFIRMATION_REFERRED : MotherMentorChildEidReturnVisit.REFERRED);
             state.enrollment.put(DBConstants.KEY.MTOTO_RUFAA_TEST,
                     Stage.fromCode(value(answers, DBConstants.KEY.MTOTO_RUFAA_TEST)).getMetadataCode());
             state.enrollment.put(DBConstants.KEY.MTOTO_RUFAA_DUE, value(answers, DBConstants.KEY.MTOTO_RUFAA_DUE));
-            state.enrollment.put(DBConstants.KEY.MTOTO_COUNTER_AMEKATAA, "0");
         }
     }
 
@@ -435,16 +472,14 @@ public final class MotherMentorChildEidRepository {
         MotherMentorChildEidReturnVisit.Result result = MotherMentorChildEidReturnVisit.evaluate(
                 answers, clinical.getChildDob(), day, history, before);
         if (result == null) return;
-        state.enrollment.put(DBConstants.KEY.MTOTO_COUNTER_NYINGINE, "0");
-        if (isAttendanceReferral(before)) {
-            String attendance = value(answers, DBConstants.KEY.CHILD_EID_ARRIVED_AT_FACILITY);
-            if ("yes".equals(attendance)) state.enrollment.put(DBConstants.KEY.MTOTO_COUNTER_HAJAFIKA, "0");
+        boolean attendanceReferral = isAttendanceReferral(before);
+        boolean missed = attendanceReferral
+                && "no".equals(value(answers, DBConstants.KEY.CHILD_EID_ARRIVED_AT_FACILITY));
+        state.recordStrike(missed ? MotherMentorChildEidExit.E9 : null, day, answers);
+        if (attendanceReferral) {
             for (String key : RETURN_PROJECTIONS) state.enrollment.put(key, value(answers, key));
             state.enrollment.put(DBConstants.KEY.MTOTO_TAREHE_KUFIKA,
                     value(answers, DBConstants.KEY.CHILD_EID_FACILITY_ARRIVAL_DATE));
-            if ("no".equals(attendance) && state.increment(DBConstants.KEY.MTOTO_COUNTER_HAJAFIKA) >= 3) {
-                state.close(MotherMentorChildEidExit.E9, day, answers);
-            }
         }
         applyResult(state, answers, clinical, day, result);
     }
@@ -864,6 +899,7 @@ public final class MotherMentorChildEidRepository {
 
     public static final class State {
         private final List<Visit> acceptedResults = new ArrayList<>();
+        private Visit unlinkedNegativeResult;
         private MotherMentorChildEidResultEvent.PendingSample pendingSample;
         private final String childId;
         private final Map<String, String> enrollment;
@@ -871,6 +907,8 @@ public final class MotherMentorChildEidRepository {
         private final MotherMentorMotherChildRepository.State clinical;
         private int visitCount;
         private MotherMentorChildEidExit exit;
+        private String recordedLegacyReason = "";
+        private MotherMentorStrikeRun strikeRun = MotherMentorStrikeRun.EMPTY;
         private LocalDate exitDate;
         private long exitTime;
         private String facility;
@@ -944,10 +982,20 @@ public final class MotherMentorChildEidRepository {
             }
         }
 
-        private int increment(String key) {
-            int count = number(key) + 1;
-            enrollment.put(key, String.valueOf(count));
-            return count;
+        private void recordStrike(MotherMentorChildEidExit strike, LocalDate day, Map<String, String> answers) {
+            enrollment.put(DBConstants.KEY.MTOTO_COUNTER_AMEKATAA,
+                    String.valueOf(strike == MotherMentorChildEidExit.E8 ? getRefusedCount() + 1 : 0));
+            enrollment.put(DBConstants.KEY.MTOTO_COUNTER_HAJAFIKA,
+                    String.valueOf(strike == MotherMentorChildEidExit.E9 ? getNonAttendanceCount() + 1 : 0));
+            enrollment.put(DBConstants.KEY.MTOTO_COUNTER_NYINGINE,
+                    String.valueOf(strike == MotherMentorChildEidExit.E10 ? getOtherCount() + 1 : 0));
+            strikeRun = strikeRun.advance(strike == null ? null : strike.name(), day);
+            if (strike == null) return;
+            int count = strike == MotherMentorChildEidExit.E8 ? getRefusedCount()
+                    : strike == MotherMentorChildEidExit.E9 ? getNonAttendanceCount() : getOtherCount();
+            if (strikeRun.hasElapsed(day) || count >= 3 && strike.getStatus().equals(recordedLegacyReason)) {
+                close(strike, day, answers);
+            }
         }
         public int getVisitCount() { return visitCount; }
         public List<Visit> getVisits() { return visits; }

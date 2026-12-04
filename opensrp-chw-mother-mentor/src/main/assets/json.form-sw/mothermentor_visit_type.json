@@ -167,6 +167,28 @@
         }
       },
       {
+        "key": "mothermentor_death_date",
+        "type": "date_picker",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "mothermentor_death_date",
+        "hint": "Tarehe ya kifo",
+        "max_date": "today",
+        "expanded": false,
+        "display_format": "dd/MM/yyyy",
+        "v_required": {
+          "value": true,
+          "err": "Weka tarehe ya kifo"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_visit_relevance.yml"
+            }
+          }
+        }
+      },
+      {
         "key": "mama_sababu_nyingine_text",
         "openmrs_entity_parent": "",
         "openmrs_entity": "concept",

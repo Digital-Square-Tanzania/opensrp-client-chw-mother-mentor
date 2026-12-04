@@ -17,10 +17,12 @@ import org.smartregister.chw.mothermentor.domain.VisitDetail;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
+import org.smartregister.chw.mothermentor.util.MotherMentorResultReceipt;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.chw.mothermentor.util.NCUtils;
 import org.smartregister.clientandeventmodel.Event;
@@ -65,10 +67,19 @@ public final class MotherMentorChildEidResultEvent {
         private final LocalDate sampleDate;
         private final LocalDate confirmationSampleDate;
         private final String state;
+        private final boolean directEnrollment;
+        private final String priorArtAnswer;
 
         PendingSample(String childId, String parentSubmissionId, String sampleSubmissionId,
                 String enrollmentId, MotherMentorHeiSchedule.Stage stage, LocalDate sampleDate,
                 String state, LocalDate confirmationSampleDate) {
+            this(childId, parentSubmissionId, sampleSubmissionId, enrollmentId, stage, sampleDate,
+                    state, confirmationSampleDate, false, "");
+        }
+
+        private PendingSample(String childId, String parentSubmissionId, String sampleSubmissionId,
+                String enrollmentId, MotherMentorHeiSchedule.Stage stage, LocalDate sampleDate,
+                String state, LocalDate confirmationSampleDate, boolean directEnrollment, String priorArtAnswer) {
             this.childId = childId;
             this.parentSubmissionId = parentSubmissionId;
             this.sampleSubmissionId = sampleSubmissionId;
@@ -76,6 +87,8 @@ public final class MotherMentorChildEidResultEvent {
             this.stage = stage;
             this.sampleDate = sampleDate;
             this.confirmationSampleDate = confirmationSampleDate;
+            this.directEnrollment = directEnrollment;
+            this.priorArtAnswer = priorArtAnswer;
             this.state = state;
         }
 
@@ -99,11 +112,18 @@ public final class MotherMentorChildEidResultEvent {
         public MotherMentorHeiSchedule.Stage getStage() { return stage; }
         public LocalDate getSampleDate() { return sampleDate; }
         public String getState() { return state; }
+        public boolean isDirectEnrollment() { return directEnrollment; }
+        public String getPriorArtAnswer() { return priorArtAnswer; }
         public LocalDate getConfirmationSampleDate() { return confirmationSampleDate; }
     }
 
     public static PendingSample pending(SQLiteDatabase db, String childId) {
-        return MotherMentorChildEidRepository.getState(db, childId, null).getPendingSample();
+        MotherMentorChildEidRepository.State state = MotherMentorChildEidRepository.getState(db, childId, null);
+        PendingSample sample = state.getPendingSample();
+        return sample == null ? null : new PendingSample(sample.childId, sample.parentSubmissionId,
+                sample.sampleSubmissionId, sample.enrollmentId, sample.stage, sample.sampleDate,
+                sample.state, sample.confirmationSampleDate, state.isDirectEnrollment(),
+                state.getClinicalState().getArtAnswer());
     }
 
     public static boolean validate(SQLiteDatabase db, PendingSample sample, Map<String, String> answers,
@@ -170,9 +190,13 @@ public final class MotherMentorChildEidResultEvent {
         values.put(MTOTO_RETURN_FLOW, "1");
         values.put(MOTHERMENTOR_VISIT_DATE, day.toString());
         if (AWAITING_RESULT.equals(sample.state)) {
-            values.put(MTOTO_RESULT_RECEIVED_DATE, value(answers, MTOTO_RESULT_RECEIVED_DATE));
             values.put(MTOTO_RESULT_RECEIVED, "yes");
             values.put(MTOTO_RECEIVED_RESULT, value(answers, MTOTO_RECEIVED_RESULT));
+            if (MotherMentorChildArt.requiresInitialAnswer(current.priorArtAnswer, values.get(MTOTO_RECEIVED_RESULT))) {
+                String art = MotherMentorChildArt.answer(answers.get(CHILD_ART_STARTED));
+                if (art.isEmpty()) return null;
+                values.put(CHILD_ART_STARTED, art);
+            }
         }
         if (AWAITING_CONFIRM.equals(sample.state) || "positive".equals(value(values, MTOTO_RECEIVED_RESULT))) {
             LocalDate confirmationDate = current.confirmationSampleDate;
@@ -185,14 +209,6 @@ public final class MotherMentorChildEidResultEvent {
             String received = MotherMentorChildEidReturnVisit.confirmationReceived(values);
             if (documented && !"yes".equals(received)) return null;
             values.put(MTOTO_CONFIRMATION_RECEIVED, received);
-            if (AWAITING_CONFIRM.equals(current.state) && "yes".equals(received)) {
-                String date = value(answers, MTOTO_RESULT_RECEIVED_DATE);
-                LocalDate minimum = documented ? confirmationDate : current.sampleDate;
-                if (!MotherMentorHeiSchedule.validDate(MotherMentorHeiSchedule.parseDate(date), minimum, day)) {
-                    return null;
-                }
-                values.put(MTOTO_RESULT_RECEIVED_DATE, date);
-            }
         }
         return MotherMentorChildEidReturnVisit.evaluateStandalone(values, day) == null ? null : values;
     }
@@ -242,6 +258,16 @@ public final class MotherMentorChildEidResultEvent {
                 .get(CHILD_EID_INLINE_SUBMISSION_ID));
     }
 
+    public static void preserveHistoricalReceipt(SQLiteDatabase db, Visit visit, Event previous,
+            Event parent, Event hei) {
+        MotherMentorResultReceipt.preserve(previous, parent);
+        JSONObject previousHei = inline(db, visit, answers(MotherMentorChildEidDao.json(visit)));
+        if (previousHei != null) {
+            Event source = JsonFormUtils.gson.fromJson(previousHei.toString(), Event.class);
+            MotherMentorResultReceipt.preserve(source, hei == null ? parent : hei);
+        }
+    }
+
     public static Map<String, String> historyAnswers(SQLiteDatabase db, Visit visit) {
         Map<String, String> values = visitAnswers(db, visit);
         if (!MotherMentorChildEidDao.hasTable(db, VisitRepository.VISIT_TABLE)) return values;
@@ -250,7 +276,7 @@ public final class MotherMentorChildEidResultEvent {
                 new String[] {visit.getVisitId(), EVENT_TYPE}, null, null, VISIT_DATE)) {
             while (rows.moveToNext()) {
                 Map<String, String> result = answers(new JSONObject(rows.getString(0)));
-                for (String key : Arrays.asList(MTOTO_RECEIVED_RESULT, MTOTO_RESULT_RECEIVED_DATE,
+                for (String key : Arrays.asList(MTOTO_RECEIVED_RESULT, CHILD_ART_STARTED,
                         MTOTO_CONFIRMATORY_TEST_DONE, MTOTO_CONFIRMATORY_RESULT)) {
                     if (StringUtils.isNotBlank(result.get(key))) values.put(key, result.get(key));
                 }
@@ -398,17 +424,35 @@ public final class MotherMentorChildEidResultEvent {
                 + " WHERE " + BASE_ENTITY_ID + " = ? AND " + VISIT_TYPE + " = ? AND " + PROCESSED + " = 1",
                 new String[] {childId, EVENT_TYPE})) {
             while (rows.moveToNext()) {
-                if (StringUtils.equals(excludedVisitId, rows.getString(2))) continue;
+                if (excludedVisitId != null && (excludedVisitId.equals(rows.getString(2))
+                        || excludedVisitId.equals(rows.getString(0)))) continue;
                 Visit visit = new Visit();
                 visit.setVisitId(rows.getString(0));
                 visit.setVisitType(EVENT_TYPE);
                 visit.setBaseEntityId(childId);
                 visit.setJson(rows.getString(1));
                 visit.setDate(new Date(rows.getLong(3)));
+                visit.setParentVisitID(rows.getString(2));
+                visit.setProcessed(true);
                 LocalDate day = MotherMentorMotherVisitDao.getServiceDate(visit);
                 if (day != null && !day.isAfter(asOf)) visits.add(visit);
             }
         }
+        return visits;
+    }
+
+    /** A result from direct enrollment can have an ART answer before the first follow-up visit. */
+    public static List<Visit> unlinkedArtHistory(SQLiteDatabase db, String childId, LocalDate day) {
+        List<Visit> visits = new ArrayList<>(projectedStandalone(db, childId, null, day));
+        visits.removeIf(visit -> StringUtils.isNotBlank(visit.getParentVisitID())
+                || MotherMentorChildArt.answer(answers(MotherMentorChildEidDao.json(visit)).get(CHILD_ART_STARTED)).isEmpty());
+        return visits;
+    }
+
+    /** Results of enrollment samples without an ordinary follow-up card to attach them to. */
+    public static List<Visit> unlinkedResultHistory(SQLiteDatabase db, String childId, LocalDate day) {
+        List<Visit> visits = unlinkedArtHistory(db, childId, day);
+        visits.addAll(MotherMentorChildEidRepository.unlinkedNegativeHistory(db, childId, day));
         return visits;
     }
 

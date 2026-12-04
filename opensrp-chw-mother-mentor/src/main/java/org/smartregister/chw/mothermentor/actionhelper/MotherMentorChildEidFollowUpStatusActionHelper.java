@@ -17,6 +17,8 @@ import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
 
@@ -92,17 +94,15 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
         if (StringUtils.isBlank(sourceForm)) return null;
         try {
             JSONObject form = new JSONObject(sourceForm);
-            if (!MotherMentorChildEidStatusUtils.isSchema3(
-                    MotherMentorChildEidStatusUtils.values(form))) return sourceForm;
             LocalDate dob = childDob();
+            boolean current = MotherMentorChildEidStatusUtils.isSchema3(
+                    MotherMentorChildEidStatusUtils.values(form));
+            MotherMentorDeceasedVisitUtils.setDateBounds(context, form, current
+                            ? DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI : DBConstants.KEY.MOTHERMENTOR_DEATH_DATE,
+                    earliestDeathDate(dob), assessmentDate());
+            if (!current) return form.toString();
             JSONObject context = FormUtils.getFieldFromForm(form, DBConstants.KEY.CHILD_DOB);
             if (context != null) context.put(JsonFormConstants.VALUE, dob == null ? "" : dob.toString());
-            JSONObject death = FormUtils.getFieldFromForm(form,
-                    DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI);
-            if (death != null) {
-                if (dob != null) death.put("min_date", dob.toString("dd-MM-yyyy"));
-                death.put("max_date", assessmentDate().toString("dd-MM-yyyy"));
-            }
             if (offerHeiNumber && MotherMentorMotherChildUtils.field(form, DBConstants.KEY.HEI_NUMBER) == null) {
                 MotherMentorChildEidDirectEnrollment.addOptionalVisitNumber(this.context, form);
                 MotherMentorMotherChildUtils.put(form, DBConstants.KEY.HEI_NUMBER, savedHeiNumber);
@@ -112,6 +112,12 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
             Timber.e(e, "Unable to prepare the Child EID status form");
             return sourceForm;
         }
+    }
+
+    private LocalDate earliestDeathDate(LocalDate dob) {
+        return MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                member == null ? null : member.getBaseEntityId(), dob == null ? null : dob.toString(),
+                MotherMentorFollowUpType.CHILD_EID, assessmentDate());
     }
 
     @Override
@@ -132,7 +138,10 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
         Map<String, String> values = MotherMentorChildEidStatusUtils.values(payload);
         if (!MotherMentorChildEidStatusUtils.isSchema3(values)) {
-            return completed(StringUtils.isNotBlank(getValue(DBConstants.KEY.FOLLOW_UP_STATUS)));
+            String status = getValue(DBConstants.KEY.FOLLOW_UP_STATUS);
+            return completed(StringUtils.isNotBlank(status) && (!"deceased".equals(status)
+                    || MotherMentorDeceasedVisitUtils.validDeathDate(getValue(DBConstants.KEY.MOTHERMENTOR_DEATH_DATE),
+                            earliestDeathDate(childDob()), assessmentDate())));
         }
         if ("not_found".equals(values.get(DBConstants.KEY.FOLLOW_UP_STATUS))
                 && "moved_area".equals(values.get(DBConstants.KEY.MTOTO_NOT_FOUND_REASON))
@@ -140,15 +149,19 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
             return completed(false);
         }
         return completed(MotherMentorChildEidStatusUtils.isStatusComplete(
-                values, childDob(), assessmentDate()));
+                values, childDob(), assessmentDate()) && (!MotherMentorChildEidStatusUtils.isDeath(values)
+                || MotherMentorDeceasedVisitUtils.validDeathDate(values.get(DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI),
+                        earliestDeathDate(childDob()), assessmentDate())));
     }
 
     @Override
     public String postProcess(String source) {
         if (StringUtils.isBlank(source)) return source;
         try {
-            JSONObject form = MotherMentorChildEidStatusUtils.clearInactiveAnswers(
-                    new JSONObject(source));
+            if (!"deceased".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))) {
+                source = clearField(source, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE);
+            }
+            JSONObject form = MotherMentorChildEidStatusUtils.clearInactiveAnswers(new JSONObject(source));
             JSONObject hei = MotherMentorMotherChildUtils.field(form, DBConstants.KEY.HEI_NUMBER);
             if (hei != null) {
                 boolean foundAlive = MotherMentorChildEidStatusUtils.isFoundAlive(

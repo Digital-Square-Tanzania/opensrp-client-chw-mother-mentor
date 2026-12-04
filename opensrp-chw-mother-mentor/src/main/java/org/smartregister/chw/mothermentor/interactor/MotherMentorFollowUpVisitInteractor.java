@@ -33,7 +33,7 @@ public class MotherMentorFollowUpVisitInteractor extends BaseMotherMentorFollowU
     @Override
     protected BaseMotherMentorVisitAction.MotherMentorVisitActionHelper createStatusActionHelper(
             Runnable onStatusChanged) {
-        return new MotherMentorFollowUpStatusActionHelper(onStatusChanged);
+        return new MotherMentorFollowUpStatusActionHelper(onStatusChanged, memberObject, null);
     }
 
     @Override

@@ -128,8 +128,6 @@ public class MotherMentorMotherChildRepositoryTest {
         List<MotherMentorMotherResultEvent.PendingTest> samples =
                 MotherMentorMotherResultEvent.pending(db, "mother", followUp);
         assertEquals(2, samples.size());
-        assertTrue(samples.get(0).isOverdue(followUp));
-        assertFalse(samples.get(1).isOverdue(followUp));
         Map<String, String> answers = awaitedFollowUp(first);
         for (MotherMentorMotherResultEvent.PendingTest sample : samples) {
             awaited(answers, sample.getStage(), MotherMentorAwaitedResults.SAMPLE, sample.getKey());
@@ -137,10 +135,8 @@ public class MotherMentorMotherChildRepositoryTest {
         awaited(answers, Stage.AT_BIRTH, MotherMentorAwaitedResults.RECEIVED, "no");
         assertFalse(MotherMentorAwaitedResults.isComplete(samples, MotherMentorDeliveryChildren.childVisit(answers, 1), followUp));
         awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIVED, "yes");
-        awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RESULT, "negative");
-        awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIPT, routineSample.minusDays(1).toString());
         assertFalse(MotherMentorAwaitedResults.isComplete(samples, MotherMentorDeliveryChildren.childVisit(answers, 1), followUp));
-        awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIPT, followUp.toString());
+        awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RESULT, "negative");
         assertTrue(MotherMentorAwaitedResults.isComplete(samples, MotherMentorDeliveryChildren.childVisit(answers, 1), followUp));
         visit("follow-up", "follow-up-source", "mother", answers, followUp, 1, false);
 
@@ -150,7 +146,7 @@ public class MotherMentorMotherChildRepositoryTest {
         assertEquals(Stage.AT_BIRTH, reopened.getPendingMotherTests().get(0).getStage());
         assertEquals("negative", reopened.getTests().get(Stage.SIX_WEEKS).getResult());
         assertEquals(routineSample, reopened.getTests().get(Stage.SIX_WEEKS).getDate());
-        assertEquals(followUp, reopened.getTests().get(Stage.SIX_WEEKS).getReceivedDate());
+        assertNull(reopened.getTests().get(Stage.SIX_WEEKS).getReceivedDate());
 
         resultEvent("profile-result", "sample-source", followUp.plusDays(1), "negative", "awaiting_result", null);
         assertTrue(MotherMentorMotherResultEvent.pending(db, "mother", followUp.plusDays(1)).isEmpty());
@@ -172,7 +168,6 @@ public class MotherMentorMotherChildRepositoryTest {
         awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.SAMPLE, pending.getKey());
         awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIVED, "yes");
         awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.CONFIRMATION, "positive");
-        awaited(answers, Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIPT, next.toString());
         visit("follow-up", "follow-up-source", "mother", answers, next, 1, false);
 
         MotherMentorMotherChildRepository.State reopened =
@@ -223,7 +218,7 @@ public class MotherMentorMotherChildRepositoryTest {
     }
 
     @Test
-    public void birthAndWikiSixStayIndependentWhenAnOverdueResultReturns() throws Exception {
+    public void birthAndWikiSixStayIndependentWhenAPendingResultReturns() throws Exception {
         LocalDate day = dob.plusDays(49);
         Map<String, String> first = MotherMentorMotherChildUtilsTest.test("six_weeks", "pending", day);
         first.put(MAMA_BIRTH_TEST_WORKFLOW, "true");
@@ -236,8 +231,6 @@ public class MotherMentorMotherChildRepositoryTest {
                 MotherMentorMotherResultEvent.pending(db, "mother", day);
         assertEquals(2, pending.size());
         assertEquals(Stage.AT_BIRTH, pending.get(0).getStage());
-        assertFalse(pending.get(0).isOverdue(dob.plusDays(7)));
-        assertTrue(pending.get(0).isOverdue(dob.plusDays(8)));
         assertEquals(Stage.SIX_WEEKS, pending.get(1).getStage());
 
         resultEvent("unmatched", "unrelated-source", day.plusDays(1), "negative", "awaiting_result", null);
@@ -246,17 +239,13 @@ public class MotherMentorMotherChildRepositoryTest {
         pending = MotherMentorMotherResultEvent.pending(db, "mother", day.plusDays(2));
         assertEquals(2, pending.size());
         assertTrue(pending.get(0).isAwaitingConfirmation());
-        assertFalse(pending.get(0).isOverdue(day.plusDays(2)));
         Map<String, String> confirmation = new LinkedHashMap<>();
         confirmation.put(MTOTO_CONFIRMATORY_RESULT, "negative");
         LocalDate confirmationDay = day.plusDays(3);
         assertFalse(MotherMentorMotherResultEvent.isComplete(pending.get(0), confirmation, confirmationDay));
         confirmation.put(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+        assertTrue(MotherMentorMotherResultEvent.isComplete(pending.get(0), confirmation, confirmationDay));
         confirmation.put(MTOTO_RESULT_RECEIVED_DATE, dob.minusDays(1).toString());
-        assertFalse(MotherMentorMotherResultEvent.isComplete(pending.get(0), confirmation, confirmationDay));
-        confirmation.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDay.plusDays(1).toString());
-        assertFalse(MotherMentorMotherResultEvent.isComplete(pending.get(0), confirmation, confirmationDay));
-        confirmation.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDay.toString());
         assertTrue(MotherMentorMotherResultEvent.isComplete(pending.get(0), confirmation, confirmationDay));
         resultEvent("confirm", "first-source", day.plusDays(3), null, "awaiting_confirm", "negative");
         pending = MotherMentorMotherResultEvent.pending(db, "mother", day.plusDays(3));

@@ -69,6 +69,9 @@ public class MotherMentorHouseholdClosureInteractorTest {
             assertFalse(interactor.shouldSubmitOnSave());
             interactor.state = interactor.state.advance("repeat", "not_found", "house_closed", "2026-10-01");
         }
+        assertFalse(interactor.previewClosure().isClosed());
+        interactor.state = MotherMentorHouseholdClosure.active().advance("repeat", "not_found", "house_closed",
+                org.joda.time.LocalDate.now().minusMonths(3).minusDays(2).toString());
         assertEquals(MotherMentorHouseholdClosure.HOUSE_CLOSED_3, interactor.previewClosure().getClosureReason());
         assertTrue(interactor.shouldSubmitOnSave());
         assertFalse(interactor.state.isClosed());

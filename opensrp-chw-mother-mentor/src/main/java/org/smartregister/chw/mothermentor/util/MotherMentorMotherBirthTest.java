@@ -1,7 +1,6 @@
 package org.smartregister.chw.mothermentor.util;
 
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.*;
-import static org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.hasReceivedResult;
 import static org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.parseDate;
 
 import org.joda.time.LocalDate;
@@ -15,7 +14,7 @@ import java.util.Map;
 /** The birth assessment is asked once and is independent of routine tests. */
 public final class MotherMentorMotherBirthTest {
     static final List<String> ANSWERS = Arrays.asList(MAMA_BIRTH_TEST_DONE, MAMA_BIRTH_TEST_DATE,
-            MAMA_BIRTH_TEST_RESULT, MAMA_BIRTH_TEST_RECEIVED_DATE, MAMA_BIRTH_TEST_CONFIRMED,
+            MAMA_BIRTH_TEST_RESULT, MAMA_BIRTH_TEST_CONFIRMED,
             MAMA_BIRTH_TEST_CONFIRMATION_DONE, MAMA_BIRTH_TEST_CONFIRMATION_RESULT);
     private static final List<String> CONTEXT = Arrays.asList(MAMA_BIRTH_TEST_WORKFLOW,
             MAMA_BIRTH_TEST_ANSWERED_DOB, MAMA_BIRTH_TEST_REQUIRED,
@@ -61,8 +60,6 @@ public final class MotherMentorMotherBirthTest {
         if (!MotherMentorHeiSchedule.validDate(testDate, dob, latestSampleDate(dob, assessment))) return false;
         String result = values.get(MAMA_BIRTH_TEST_RESULT);
         if ("pending".equals(result)) return true;
-        if (!MotherMentorHeiSchedule.validDate(
-                parseDate(values.get(MAMA_BIRTH_TEST_RECEIVED_DATE)), testDate, assessment)) return false;
         return "negative".equals(result) || ("positive".equals(result) && confirmationComplete(values));
     }
 
@@ -97,7 +94,6 @@ public final class MotherMentorMotherBirthTest {
             LocalDate sample = parseDate(values.get(MAMA_BIRTH_TEST_DATE));
             if (!MotherMentorHeiSchedule.validDate(sample, dob, latestSampleDate(dob, assessment))) {
                 MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_DATE, "");
-                MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_RECEIVED_DATE, "");
             }
             if (!"positive".equals(result)) {
                 MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_CONFIRMATION_DONE, "");
@@ -106,7 +102,6 @@ public final class MotherMentorMotherBirthTest {
             if (!"positive".equals(result) || !"yes".equals(values.get(MAMA_BIRTH_TEST_CONFIRMATION_DONE))) {
                 MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_CONFIRMATION_RESULT, "");
             }
-            if (!hasReceivedResult(result)) MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_RECEIVED_DATE, "");
         }
     }
 
@@ -125,10 +120,6 @@ public final class MotherMentorMotherBirthTest {
             MotherMentorMotherChildUtils.put(form, MAMA_BIRTH_TEST_CONFIRMED, "");
         }
         setDateBounds(form, MAMA_BIRTH_TEST_DATE, dob, latestSampleDate(dob, assessment));
-        LocalDate sample = parseDate(values.get(MAMA_BIRTH_TEST_DATE));
-        setDateBounds(form, MAMA_BIRTH_TEST_RECEIVED_DATE,
-                MotherMentorHeiSchedule.validDate(sample, dob, latestSampleDate(dob, assessment)) ? sample : dob,
-                assessment);
     }
 
     private static void setDateBounds(JSONObject form, String key, LocalDate min, LocalDate max) {

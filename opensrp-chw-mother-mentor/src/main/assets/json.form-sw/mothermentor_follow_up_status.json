@@ -9,6 +9,7 @@
       {"key":"transferred_facility","text":"Amehamia kituo kingine","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"transferred_facility"},
       {"key":"refused_return","text":"Amekataa kurudi","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"refused_return"},
       {"key":"under_follow_up","text":"Bado anafuatiliwa","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"under_follow_up"}
-    ],"v_required":{"value":"true","err":"Tafadhali chagua jibu"}}
+    ],"v_required":{"value":"true","err":"Tafadhali chagua jibu"}},
+    {"key":"mothermentor_death_date","type":"date_picker","openmrs_entity_parent":"","openmrs_entity":"concept","openmrs_entity_id":"mothermentor_death_date","hint":"Tarehe ya kifo","max_date":"today","expanded":false,"display_format":"dd/MM/yyyy","v_required":{"value":true,"err":"Weka tarehe ya kifo"},"relevance":{"rules-engine":{"ex-rules":{"rules-file":"mothermentor_death_date_relevance.yml"}}}}
   ]}
 }

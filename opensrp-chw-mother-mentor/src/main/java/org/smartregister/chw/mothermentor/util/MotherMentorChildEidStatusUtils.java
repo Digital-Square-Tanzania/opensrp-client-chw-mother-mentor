@@ -32,6 +32,13 @@ public final class MotherMentorChildEidStatusUtils {
                 && "alive".equals(value(values, MAMA_CHILD_STATUS));
     }
 
+    public static boolean isDeath(Map<String, String> values) {
+        return ("found".equals(value(values, FOLLOW_UP_STATUS))
+                    && "deceased".equals(value(values, MAMA_CHILD_STATUS)))
+                || ("not_found".equals(value(values, FOLLOW_UP_STATUS))
+                    && "deceased".equals(value(values, MTOTO_NOT_FOUND_REASON)));
+    }
+
     public static boolean isStatusComplete(Map<String, String> values, LocalDate dob,
             LocalDate serviceDate) {
         if (!isSchema3(values) || serviceDate == null || serviceDate.isAfter(LocalDate.now())) {
@@ -46,6 +53,10 @@ public final class MotherMentorChildEidStatusUtils {
         }
         if (!"not_found".equals(value(values, FOLLOW_UP_STATUS))) return false;
         String reason = value(values, MTOTO_NOT_FOUND_REASON);
+        if ("deceased".equals(reason)) {
+            return dob != null && MotherMentorDeceasedVisitUtils.validDeathDate(
+                    value(values, MAMA_TAREHE_MTOTO_ALIFARIKI), dob, serviceDate);
+        }
         if ("moved_area".equals(reason)) return true;
         if ("moved_facility".equals(reason)) return !value(values, MTOTO_NEW_FACILITY).isEmpty();
         return "other".equals(reason) && !value(values, MTOTO_NOT_FOUND_REASON_OTHER).isEmpty();
@@ -66,10 +77,8 @@ public final class MotherMentorChildEidStatusUtils {
         String status = value(values, FOLLOW_UP_STATUS);
         if (!"found".equals(status)) {
             clear(form, MAMA_CHILD_STATUS);
-            clear(form, MAMA_TAREHE_MTOTO_ALIFARIKI);
-        } else if (!"deceased".equals(value(values, MAMA_CHILD_STATUS))) {
-            clear(form, MAMA_TAREHE_MTOTO_ALIFARIKI);
         }
+        if (!isDeath(values)) clear(form, MAMA_TAREHE_MTOTO_ALIFARIKI);
         String reason = "not_found".equals(status) ? value(values, MTOTO_NOT_FOUND_REASON) : "";
         if (!"not_found".equals(status)) clear(form, MTOTO_NOT_FOUND_REASON);
         if (!"moved_area".equals(reason)) clear(form, FOLLOW_UP_MOVED_AREA);

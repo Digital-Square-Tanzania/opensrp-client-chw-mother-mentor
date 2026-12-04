@@ -32,6 +32,11 @@ public final class MotherMentorChildEidDirectEnrollment {
     public static final String CONFIRMATION_REFERRED = "confirmation_referred";
     public static final String HEI_PATTERN = "[0-9]{2}-[0-9]{2}-[0-9]{4}-[0-9]{6}-C[0-9]{2}";
     private static final String EMPTY_HEI_NUMBER = "00-00-0000-000000-C00";
+    private static final String NM_HEI_PATTERN = "[0-9]{2}-[0-9]{2}-[0-9]{4}-NM[0-9]{4}-C[0-9]{2}";
+    private static final String EMPTY_NM_HEI_NUMBER = "00-00-0000-NM0000-C00";
+    private static final String CTC_KNOWN = "direct_enrollment_mother_ctc_known";
+    private static final String STANDARD_HEI = "direct_enrollment_hei_standard";
+    private static final String NM_HEI = "direct_enrollment_hei_nm";
     private static final String NO_TEST = "no_test_has_been_done_yet";
     private static final String WEANED_LAST_TEST = "direct_enrollment_last_test_weaned";
     private static final String FORM_CHILD_DOB = "mothermentor_direct_enrollment_child_dob";
@@ -44,7 +49,7 @@ public final class MotherMentorChildEidDirectEnrollment {
         LocalDate today = LocalDate.now();
         LocalDate dob = birthDate(context, child, today);
         JSONArray registration = MotherMentorJsonFormUtils.fields(form, "step1");
-        remove(registration, MOTHER_CTC_NUMBER, HEI_FOLLOW_UP_NUMBER);
+        remove(registration, MOTHER_CTC_NUMBER, HEI_FOLLOW_UP_NUMBER, HEI_NUMBER);
         readOnly(registration, CHILD_NAME, name(child));
         readOnly(registration, CHILD_SEX, MotherMentorChildEidLabels.sex(context, value(child, GENDER)));
         readOnly(registration, CHILD_DOB, MotherMentorMotherPregnancyUtils.displayDate(dob));
@@ -52,13 +57,22 @@ public final class MotherMentorChildEidDirectEnrollment {
                 MotherMentorChildEidLabels.age(context, dob.toString(), today)));
         registration.put(readOnlyDisplay("direct_enrollment_household",
                 context.getString(R.string.mothermentor_eid_direct_household), householdName));
-        JSONObject number = find(registration, HEI_NUMBER);
-        JSONObject relevance = number.getJSONObject("relevance");
-        int index = indexOf(registration, HEI_NUMBER);
-        registration.put(index, heiField(context).put("relevance", relevance));
+        registration.put(field(CTC_KNOWN, "native_radio").put("openmrs_entity", "ui_only")
+                .put("label", context.getString(R.string.mothermentor_eid_direct_ctc_known))
+                .put("options", new JSONArray()
+                        .put(option("yes", context.getString(R.string.mothermentor_answer_yes)))
+                        .put(option("no", context.getString(R.string.mothermentor_answer_no))))
+                .put("v_required", constraint("true", context.getString(R.string.mothermentor_eid_direct_required))));
+        // The wizard clears hidden fields. Distinct draft keys also keep both masks out of the event.
+        registration.put(heiField(context, STANDARD_HEI, "##-##-####-######-C##", "0000000000000000",
+                HEI_PATTERN, R.string.mothermentor_eid_direct_hei_invalid)
+                .put("openmrs_entity", "ui_only").put("relevance", rule()));
+        registration.put(heiField(context, NM_HEI, "##-##-####-NM####-C##", "00000000000000",
+                NM_HEI_PATTERN, R.string.mothermentor_eid_direct_hei_nm_invalid)
+                .put("openmrs_entity", "ui_only").put("relevance", rule()));
         registration.put(field("direct_hei_format", "toaster_notes")
                 .put("text", context.getString(R.string.mothermentor_eid_direct_hei_format))
-                .put("toaster_type", "info").put("relevance", relevance));
+                .put("toaster_type", "info").put("relevance", rule()));
         find(registration, "hei_toaster_info").put("text", context.getString(R.string.mothermentor_eid_direct_advise));
 
         JSONObject breastfeeding = form.getJSONObject("step2");
@@ -140,16 +154,17 @@ public final class MotherMentorChildEidDirectEnrollment {
         String childId = value(child, BASE_ENTITY_ID);
         Map<String, String> answers = MotherMentorMotherChildUtils.values(form);
         String registered = value(answers, HEI_REGISTERED);
-        String hei = "yes".equals(registered) ? normalizeHeiNumber(value(answers, HEI_NUMBER)) : "";
+        String known = value(answers, CTC_KNOWN);
         String caregiver = value(answers, MTOTO_CAREGIVER_NAME);
         String relationship = value(answers, MTOTO_CAREGIVER_RELATIONSHIP);
         String phone = value(answers, MTOTO_CAREGIVER_PHONE);
-        if (!Arrays.asList("yes", "no").contains(registered) || caregiver.isEmpty()
+        if (!Arrays.asList("yes", "no").contains(registered) || !Arrays.asList("yes", "no").contains(known)
+                || caregiver.isEmpty()
                 || relationshipLabel(relationship) == 0) throw error(context, R.string.mothermentor_eid_direct_required);
         if (!phone.isEmpty() && !phone.matches("[0-9]{10}")) {
             throw error(context, R.string.mothermentor_eid_direct_phone_invalid);
         }
-        validateHeiNumber(context, db, childId, hei);
+        String hei = "yes".equals(registered) ? enrollmentHeiNumber(context, db, childId, known, answers) : "";
         String feeding = value(answers, BREASTFEEDING_STATUS);
         LocalDate weaning = "stop_breast_feeding".equals(feeding)
                 ? MotherMentorHeiSchedule.parseDate(value(answers, WEANING_DATE)) : null;
@@ -233,10 +248,29 @@ public final class MotherMentorChildEidDirectEnrollment {
         for (Map.Entry<String, String> entry : fields.entrySet()) setEventValue(form, entry.getKey(), entry.getValue());
     }
 
+    private static String enrollmentHeiNumber(Context context, SQLiteDatabase db, String childId,
+            String known, Map<String, String> answers) {
+        if ("yes".equals(known)) {
+            String number = normalizeHeiNumber(value(answers, STANDARD_HEI));
+            validateHeiNumber(context, db, childId, number);
+            return number;
+        }
+        String number = value(answers, NM_HEI);
+        if (EMPTY_NM_HEI_NUMBER.equals(number)) return "";
+        validateHeiNumber(context, db, childId, number, NM_HEI_PATTERN,
+                R.string.mothermentor_eid_direct_hei_nm_invalid);
+        return number;
+    }
+
     public static void validateHeiNumber(Context context, SQLiteDatabase db, String childId, String value) {
-        value = normalizeHeiNumber(value);
+        validateHeiNumber(context, db, childId, normalizeHeiNumber(value), HEI_PATTERN,
+                R.string.mothermentor_eid_direct_hei_invalid);
+    }
+
+    private static void validateHeiNumber(Context context, SQLiteDatabase db, String childId, String value,
+            String pattern, int invalidMessage) {
         if (value.isEmpty()) return;
-        if (!value.matches(HEI_PATTERN)) throw error(context, R.string.mothermentor_eid_direct_hei_invalid);
+        if (!value.matches(pattern)) throw error(context, invalidMessage);
         if (MotherMentorChildEidDao.isHeiNumberRegistered(db, childId, value)) {
             throw error(context, R.string.mothermentor_eid_direct_hei_duplicate);
         }
@@ -248,12 +282,17 @@ public final class MotherMentorChildEidDirectEnrollment {
     }
 
     public static JSONObject heiField(Context context) throws JSONException {
-        return field(HEI_NUMBER, "mask_edit_text")
+        return heiField(context, HEI_NUMBER, "##-##-####-######-C##", "0000000000000000",
+                HEI_PATTERN, R.string.mothermentor_eid_direct_hei_invalid);
+    }
+
+    private static JSONObject heiField(Context context, String key, String mask, String maskHint,
+            String pattern, int invalidMessage) throws JSONException {
+        return field(key, "mask_edit_text")
                 .put("hint", context.getString(R.string.mothermentor_eid_direct_hei))
-                .put("mask", "##-##-####-######-C##").put("mask_hint", "0000000000000000")
+                .put("mask", mask).put("mask_hint", maskHint)
                 .put("allowed_chars", "0123456789").put("edit_type", "number")
-                .put("v_regex", constraint("^(?:" + HEI_PATTERN + ")?$",
-                        context.getString(R.string.mothermentor_eid_direct_hei_invalid)));
+                .put("v_regex", constraint("^(?:" + pattern + ")?$", context.getString(invalidMessage)));
     }
 
     public static int relationshipLabel(String relationship) {

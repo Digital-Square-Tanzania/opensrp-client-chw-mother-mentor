@@ -32,10 +32,10 @@ public final class MotherMentorMotherChildUtils {
             DBConstants.KEY.MAMA_TAREHE_ACHA_KUNYONYESHA, DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI,
             DBConstants.KEY.MAMA_HEI_TEST_DONE, DBConstants.KEY.MAMA_HEI_TEST_TYPE,
             DBConstants.KEY.MAMA_HEI_TEST_TYPE_CHOICE, DBConstants.KEY.MAMA_HEI_TEST_DATE,
-            DBConstants.KEY.MAMA_HEI_TEST_RESULT, MAMA_HEI_TEST_RECEIVED_DATE,
+            DBConstants.KEY.MAMA_HEI_TEST_RESULT,
             MAMA_HEI_CONFIRMATORY_TEST_DONE, MAMA_HEI_CONFIRMATORY_RESULT, HEI_CHANYA_IMETHIBITISHWA));
 
-    private static final List<String> CHILD_FIELDS = Arrays.asList(MAMA_CHILD_PATH,
+    private static final List<String> CHILD_FIELDS = Arrays.asList(MAMA_CHILD_PATH, CHILD_ART_STARTED,
             MAMA_CARRIED_WEANING_DATE, MAMA_PREVIOUS_WEANING_DATE, MAMA_PREVIOUS_BREASTFEEDING_STATUS,
             MAMA_HEI_TEST_HISTORY, MTOTO_SUPPRESSED_TESTS, MAMA_HEI_ASSESSMENT_DATE,
             MAMA_HEI_DUE_TESTS, MAMA_HEI_DUE_TEST, MAMA_HEI_DUE_DATE,
@@ -115,10 +115,6 @@ public final class MotherMentorMotherChildUtils {
         String result = values.get(DBConstants.KEY.MAMA_HEI_TEST_RESULT);
         if ("pending".equals(result)) return stage != Stage.EIGHTEEN_MONTHS;
         if (!hasReceivedResult(result)) return false;
-        // Visits recorded before this field was introduced have no receipt-date observation.
-        if (values.containsKey(MAMA_HEI_TEST_RECEIVED_DATE)
-                && !MotherMentorHeiSchedule.validDate(MotherMentorHeiSchedule.parseDate(
-                        values.get(MAMA_HEI_TEST_RECEIVED_DATE)), testDate, assessment)) return false;
         return !"positive".equals(result) || MotherMentorHeiConfirmation.fromRoutineVisit(stage, values) != null;
     }
 
@@ -192,11 +188,10 @@ public final class MotherMentorMotherChildUtils {
         if (!"yes".equals(values(form).get(DBConstants.KEY.MAMA_HEI_TEST_DONE))) {
             for (String key : Arrays.asList(DBConstants.KEY.MAMA_HEI_TEST_TYPE,
                     DBConstants.KEY.MAMA_HEI_TEST_TYPE_CHOICE, DBConstants.KEY.MAMA_HEI_TEST_DATE,
-                    DBConstants.KEY.MAMA_HEI_TEST_RESULT, MAMA_HEI_TEST_RECEIVED_DATE,
+                    DBConstants.KEY.MAMA_HEI_TEST_RESULT,
                     MAMA_HEI_CONFIRMATORY_TEST_DONE, MAMA_HEI_CONFIRMATORY_RESULT)) put(form, key, "");
         } else {
             String result = values.get(MAMA_HEI_TEST_RESULT);
-            if (!hasReceivedResult(result)) put(form, MAMA_HEI_TEST_RECEIVED_DATE, "");
             if (!"positive".equals(result)) put(form, MAMA_HEI_CONFIRMATORY_TEST_DONE, "");
             if (!"positive".equals(result) || !"yes".equals(values.get(MAMA_HEI_CONFIRMATORY_TEST_DONE))) {
                 put(form, MAMA_HEI_CONFIRMATORY_RESULT, "");
@@ -228,15 +223,6 @@ public final class MotherMentorMotherChildUtils {
             fill(form, DBConstants.KEY.MAMA_HEI_TEST_DATE, date(record.getDate()));
             if (!"unknown".equals(record.getResult())) {
                 fill(form, DBConstants.KEY.MAMA_HEI_TEST_RESULT, record.getResult());
-            }
-            if ("positive".equals(record.getResult())) {
-                Map<String, String> answers = values(form);
-                if ("positive".equals(answers.get(MAMA_HEI_TEST_RESULT))
-                        && entry.getKey() == Stage.fromCode(answers.get(MAMA_HEI_TEST_TYPE))
-                        && record.getDate() != null && record.getDate().equals(
-                                MotherMentorHeiSchedule.parseDate(answers.get(MAMA_HEI_TEST_DATE)))) {
-                    fill(form, MAMA_HEI_TEST_RECEIVED_DATE, date(record.getReceivedDate()));
-                }
             }
             break;
         }

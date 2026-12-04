@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
@@ -34,6 +35,7 @@ import org.smartregister.clientandeventmodel.Event;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Real SQLite assertions behind the SQLCipher facade used by the Android library. */
@@ -98,20 +100,33 @@ public class MotherMentorChildEidEntryRepositoryTest {
         assertEquals(Stage.AT_BIRTH, pending.getStage());
         assertEquals(dob, pending.getSampleDate());
 
-        LocalDate receipt = enrollment.plusDays(1);
-        rawEnrollment("child", MotherMentorChildEidResultEvent.EVENT_TYPE, "result", receipt, fields(
+        LocalDate resultDay = enrollment.plusDays(1);
+        Map<String, String> resultAnswers = fields(
                 CHILD_EID_RESULT_ENTRY, MotherMentorChildEidResultEvent.STANDALONE,
                 CHILD_EID_PARENT_SUBMISSION_ID, "direct-episode", CHILD_EID_SAMPLE_SUBMISSION_ID, "direct-episode",
                 MTOTO_ENROLLMENT_ID, "direct-episode", MTOTO_PENDING_TEST, "at_birth",
                 MTOTO_PENDING_TEST_DATE, dob.toString(), MTOTO_RUFAA_STATE_BEFORE, "awaiting_result",
-                MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, receipt.toString(),
-                MOTHERMENTOR_VISIT_DATE, receipt.toString()));
+                MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, resultDay.toString(),
+                MOTHERMENTOR_VISIT_DATE, resultDay.toString());
+        Map<String, String> unmatched = new LinkedHashMap<>(resultAnswers);
+        unmatched.put(CHILD_EID_SAMPLE_SUBMISSION_ID, "different-sample");
+        unmatched.put(MOTHERMENTOR_VISIT_DATE, enrollment.toString());
+        rawEnrollment("child", MotherMentorChildEidResultEvent.EVENT_TYPE, "unmatched", enrollment, unmatched);
+        rawEnrollment("child", MotherMentorChildEidResultEvent.EVENT_TYPE, "result", resultDay, resultAnswers);
         MotherMentorChildEidRepository.State state = MotherMentorChildEidRepository.getState(db, "child", null);
         assertEquals("tested_negative", state.getClosedStatus());
         assertEquals("", state.getMotherId());
         assertEquals(0, state.getVisitCount());
         assertNull(state.getPendingSample());
         assertFalse(MotherMentorMotherClosureRepository.isClosed(db, "mother"));
+        assertTrue(MotherMentorChildEidResultEvent.unlinkedResultHistory(db, "child", enrollment).isEmpty());
+        List<Visit> history =
+                MotherMentorChildEidResultEvent.unlinkedResultHistory(db, "child", resultDay);
+        assertEquals(1, history.size());
+        assertEquals("result", history.get(0).getFormSubmissionId());
+        assertEquals(dob.toString(), MotherMentorChildEidResultEvent
+                .visitAnswers(db, history.get(0)).get(MTOTO_PENDING_TEST_DATE));
+        assertEquals(0, count("visits"));
     }
 
     @Test public void identicalBirthdaysUseExplicitChildLinksForDistinctMissedTestPlans() throws Exception {
@@ -413,14 +428,14 @@ public class MotherMentorChildEidEntryRepositoryTest {
         }
     }
 
-    @Test public void registerFlagsPendingResultsOnlyAfterEachStagesLimit() {
+    @Test public void registerKeepsOldPendingResultsInTheAwaitingResultState() {
         eidRow("child", 0);
         for (String[] test : new String[][] {
                 {"at_birth", "7"}, {"wiki6", "14"}, {"nine_months", "14"}, {"miezi15", "14"},
                 {"eighteen_months", "0"}, {"unknown", "0"}}) {
             int limit = Integer.parseInt(test[1]);
             assertEquals("awaiting_result", registerResultState(test[0], limit, "awaiting_result"));
-            assertEquals(limit == 0 ? "awaiting_result" : "results_overdue",
+            assertEquals("awaiting_result",
                     registerResultState(test[0], limit == 0 ? 60 : limit + 1, "awaiting_result"));
         }
         assertEquals("none", registerResultState("wiki6", 20, "none"));

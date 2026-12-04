@@ -16,6 +16,7 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_SY
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.PARTNER_SYPHILIS_TESTED;
 
 import org.apache.commons.lang3.StringUtils;
+import org.joda.time.LocalDate;
 
 import java.util.Map;
 
@@ -43,9 +44,11 @@ public final class MotherMentorPartnerClosure {
     private final int travelledCount;
     private final int otherCount;
     private final int notFoundCount;
+    private final MotherMentorStrikeRun strikeRun;
 
     private MotherMentorPartnerClosure(String status, String closedDate, String nextPhase, String movedArea, int refusedCount,
-            int nonAttendanceCount, int travelledCount, int otherCount, int notFoundCount) {
+            int nonAttendanceCount, int travelledCount, int otherCount, int notFoundCount,
+            MotherMentorStrikeRun strikeRun) {
         this.status = status;
         this.closedDate = closedDate;
         this.nextPhase = nextPhase;
@@ -55,19 +58,25 @@ public final class MotherMentorPartnerClosure {
         this.travelledCount = travelledCount;
         this.otherCount = otherCount;
         this.notFoundCount = notFoundCount;
+        this.strikeRun = strikeRun;
     }
 
     public static MotherMentorPartnerClosure active() {
-        return new MotherMentorPartnerClosure(ACTIVE, "", MotherMentorPartnerFollowUpVisitUtils.TRACING, "", 0, 0, 0, 0, 0);
+        return new MotherMentorPartnerClosure(ACTIVE, "", MotherMentorPartnerFollowUpVisitUtils.TRACING, "", 0, 0, 0, 0, 0, MotherMentorStrikeRun.EMPTY);
     }
 
     /** Preserve a linkage closed by the earlier attended, but not tested, workflow. */
     public static MotherMentorPartnerClosure legacyCompleted(String date) {
-        return new MotherMentorPartnerClosure(LEGACY_COMPLETED, date, "", "", 0, 0, 0, 0, 0);
+        return new MotherMentorPartnerClosure(LEGACY_COMPLETED, date, "", "", 0, 0, 0, 0, 0, MotherMentorStrikeRun.EMPTY);
     }
 
     /** Apply a finalized, valid visit; the caller orders and deduplicates the linkage's visits. */
     public MotherMentorPartnerClosure advance(Map<String, String> values, String serviceDateIso) {
+        return advance(values, serviceDateIso, "");
+    }
+
+    public MotherMentorPartnerClosure advance(Map<String, String> values, String serviceDateIso,
+            String recordedLegacyReason) {
         if (isClosed()) return this;
         boolean tracing = "tracing".equals(values.get(PARTNER_FOLLOW_UP_PHASE));
         boolean attendance = "attendance".equals(values.get(PARTNER_FOLLOW_UP_PHASE));
@@ -91,6 +100,10 @@ public final class MotherMentorPartnerClosure {
         int travelled = "travelled".equals(reason) ? travelledCount + 1 : 0;
         int other = "other".equals(reason) ? otherCount + 1 : 0;
         int missing = notFound ? notFoundCount + 1 : 0;
+        LocalDate day = MotherMentorStrikeRun.isoDate(serviceDateIso);
+        String strike = refused > 0 ? REFUSED_3 : nonAttendance > 0 ? NOT_ATTENDED_3
+                : notFound && !isImmediateNotFoundReason(reason) ? LOST_TO_FOLLOW_UP : null;
+        MotherMentorStrikeRun nextRun = strikeRun.advance(strike, day);
         String nextStatus = ACTIVE;
         if ("yes".equals(attended) && referralSchema) {
             nextStatus = ATTENDED;
@@ -98,22 +111,21 @@ public final class MotherMentorPartnerClosure {
             nextStatus = ATTENDED_TESTED;
         } else if (isImmediateNotFoundReason(reason)) {
             nextStatus = reason;
-        } else if (refused >= 3) {
-            nextStatus = REFUSED_3;
-        } else if (nonAttendance >= 3) {
-            nextStatus = NOT_ATTENDED_3;
-        } else if (travelled >= 3) {
-            nextStatus = TRAVELLED_3;
-        } else if (other >= 3) {
-            nextStatus = OTHER_3;
-        } else if (missing >= 3) {
-            nextStatus = LOST_TO_FOLLOW_UP;
+        } else if ((refused >= 3 && REFUSED_3.equals(recordedLegacyReason))
+                || (nonAttendance >= 3 && NOT_ATTENDED_3.equals(recordedLegacyReason))
+                || (travelled >= 3 && TRAVELLED_3.equals(recordedLegacyReason))
+                || (other >= 3 && OTHER_3.equals(recordedLegacyReason))
+                || (missing >= 3 && LOST_TO_FOLLOW_UP.equals(recordedLegacyReason))) {
+            nextStatus = recordedLegacyReason;
+        } else if (strike != null && nextRun.hasElapsed(day)) {
+            nextStatus = notFound && travelled == missing ? TRAVELLED_3
+                    : notFound && other == missing ? OTHER_3 : strike;
         }
         return new MotherMentorPartnerClosure(nextStatus,
                 ACTIVE.equals(nextStatus) ? "" : serviceDateIso,
                 MotherMentorPartnerFollowUpVisitUtils.nextPhase(values),
                 MOVED.equals(nextStatus) ? StringUtils.trimToEmpty(values.get(FOLLOW_UP_MOVED_AREA)) : "",
-                refused, nonAttendance, travelled, other, missing);
+                refused, nonAttendance, travelled, other, missing, nextRun);
     }
 
     private static boolean hasTestResult(Map<String, String> values) {

@@ -14,6 +14,7 @@ import java.util.Map;
 public class MotherMentorPartnerClosureTest {
     private static final String FIRST_DAY = "2026-11-01";
     private static final String SECOND_DAY = "2026-11-02";
+    private static final String THREE_MONTHS = "2027-02-01";
     private static final String THIRD_DAY = "2026-11-03";
 
     @Test
@@ -73,7 +74,7 @@ public class MotherMentorPartnerClosureTest {
     }
 
     @Test
-    public void thirdConsecutiveRefusalClosesButAgreementResetsTheWorkedExample() {
+    public void threeMonthsOfRefusalClosesButAgreementResetsTheWorkedExample() {
         MotherMentorPartnerClosure state = MotherMentorPartnerClosure.active();
         state = state.advance(found("refused"), FIRST_DAY);
         assertFalse(state.isClosed());
@@ -88,21 +89,21 @@ public class MotherMentorPartnerClosureTest {
         state = state.advance(found("refused"), "2026-11-05");
         assertFalse(state.isClosed());
         assertEquals(2, state.getRefusedCount());
-        state = state.advance(found("refused"), "2026-11-06");
-        assertClosed(state, MotherMentorPartnerClosure.REFUSED_3, "2026-11-06");
+        state = state.advance(found("refused"), "2027-02-04");
+        assertClosed(state, MotherMentorPartnerClosure.REFUSED_3, "2027-02-04");
         assertCounters(state, 3, 0, 0, 0, 0);
     }
 
     @Test
-    public void thirdConsecutiveNonAttendanceClosesAfterAgreement() {
+    public void threeMonthsOfNonAttendanceClosesAfterAgreement() {
         MotherMentorPartnerClosure state = MotherMentorPartnerClosure.active()
                 .advance(found("agreed"), "2026-10-31")
                 .advance(attendance("no"), FIRST_DAY)
                 .advance(attendance("no"), SECOND_DAY);
         assertFalse(state.isClosed());
         assertCounters(state, 0, 2, 0, 0, 0);
-        state = state.advance(attendance("no"), THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.NOT_ATTENDED_3, THIRD_DAY);
+        state = state.advance(attendance("no"), THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.NOT_ATTENDED_3, THREE_MONTHS);
         assertCounters(state, 0, 3, 0, 0, 0);
     }
 
@@ -119,8 +120,8 @@ public class MotherMentorPartnerClosureTest {
         state = state.advance(travel, "2026-11-04").advance(missed, "2026-11-05");
         assertFalse(state.isClosed());
         assertCounters(state, 0, 1, 0, 0, 0);
-        state = state.advance(missed, "2026-11-06").advance(missed, "2026-11-07");
-        assertClosed(state, MotherMentorPartnerClosure.NOT_ATTENDED_3, "2026-11-07");
+        state = state.advance(missed, "2026-11-06").advance(missed, "2027-02-05");
+        assertClosed(state, MotherMentorPartnerClosure.NOT_ATTENDED_3, "2027-02-05");
     }
 
     @Test
@@ -130,8 +131,8 @@ public class MotherMentorPartnerClosureTest {
                 .advance(travel, FIRST_DAY).advance(travel, SECOND_DAY);
         assertFalse(state.isClosed());
         assertCounters(state, 0, 0, 2, 0, 2);
-        state = state.advance(travel, THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.TRAVELLED_3, THIRD_DAY);
+        state = state.advance(travel, THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.TRAVELLED_3, THREE_MONTHS);
         assertCounters(state, 0, 0, 3, 0, 3);
         assertTrue(state.isConsecutiveClosure());
     }
@@ -143,8 +144,8 @@ public class MotherMentorPartnerClosureTest {
                 .advance(other, FIRST_DAY).advance(other, SECOND_DAY);
         assertFalse(state.isClosed());
         assertCounters(state, 0, 0, 0, 2, 2);
-        state = state.advance(other, THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.OTHER_3, THIRD_DAY);
+        state = state.advance(other, THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.OTHER_3, THREE_MONTHS);
         assertCounters(state, 0, 0, 0, 3, 3);
         assertTrue(state.isConsecutiveClosure());
     }
@@ -158,8 +159,8 @@ public class MotherMentorPartnerClosureTest {
         assertFalse(state.isClosed());
         assertEquals("attendance", state.getNextPhase());
         assertCounters(state, 0, 0, 0, 1, 2);
-        state = state.advance(travel, THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.LOST_TO_FOLLOW_UP, THIRD_DAY);
+        state = state.advance(travel, THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.LOST_TO_FOLLOW_UP, THREE_MONTHS);
         assertCounters(state, 0, 0, 1, 0, 3);
         assertTrue(state.isConsecutiveClosure());
     }
@@ -191,14 +192,14 @@ public class MotherMentorPartnerClosureTest {
     @Test
     public void threeTravelledVisitsUseTheSpecificReasonInsteadOfOverallLtfu() {
         MotherMentorPartnerClosure state = repeat(notFound("travelled"));
-        assertClosed(state, MotherMentorPartnerClosure.TRAVELLED_3, THIRD_DAY);
+        assertClosed(state, MotherMentorPartnerClosure.TRAVELLED_3, THREE_MONTHS);
         assertCounters(state, 0, 0, 3, 0, 3);
     }
 
     @Test
     public void threeOtherVisitsUseTheSpecificReasonInsteadOfOverallLtfu() {
         MotherMentorPartnerClosure state = repeat(notFound("other"));
-        assertClosed(state, MotherMentorPartnerClosure.OTHER_3, THIRD_DAY);
+        assertClosed(state, MotherMentorPartnerClosure.OTHER_3, THREE_MONTHS);
         assertCounters(state, 0, 0, 0, 3, 3);
     }
 
@@ -209,8 +210,8 @@ public class MotherMentorPartnerClosureTest {
                 .advance(notFound("other"), SECOND_DAY);
         assertFalse(state.isClosed());
         assertCounters(state, 0, 0, 0, 1, 2);
-        state = state.advance(notFound("travelled"), THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.LOST_TO_FOLLOW_UP, THIRD_DAY);
+        state = state.advance(notFound("travelled"), THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.LOST_TO_FOLLOW_UP, THREE_MONTHS);
         assertCounters(state, 0, 0, 1, 0, 3);
     }
 
@@ -238,8 +239,8 @@ public class MotherMentorPartnerClosureTest {
         values.put(COMMENTS, "");
         state = state.advance(values, SECOND_DAY);
         values.put(COMMENTS, "Follow-up notes");
-        state = state.advance(values, THIRD_DAY);
-        assertClosed(state, MotherMentorPartnerClosure.REFUSED_3, THIRD_DAY);
+        state = state.advance(values, THREE_MONTHS);
+        assertClosed(state, MotherMentorPartnerClosure.REFUSED_3, THREE_MONTHS);
     }
 
     @Test
@@ -271,7 +272,7 @@ public class MotherMentorPartnerClosureTest {
 
     private MotherMentorPartnerClosure repeat(Map<String, String> values) {
         return MotherMentorPartnerClosure.active().advance(values, FIRST_DAY)
-                .advance(values, SECOND_DAY).advance(values, THIRD_DAY);
+                .advance(values, SECOND_DAY).advance(values, THREE_MONTHS);
     }
 
     private Map<String, String> found(String agreement) {

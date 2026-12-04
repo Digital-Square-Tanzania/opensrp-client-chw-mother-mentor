@@ -17,14 +17,6 @@
         android:layout_height="wrap_content" android:layout_marginTop="4dp"
         android:lineSpacingExtra="2dp"
         android:textColor="@color/mama_kinara_text" android:textSize="14sp" />
-    <TextView android:id="@+id/mothermentor_eid_profile_overdue"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="start"
-        android:textColor="@color/mothermentor_eid_alert"
-        android:textSize="14sp"
-        android:visibility="gone" />
     <TextView android:id="@+id/mothermentor_eid_profile_closure"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -165,7 +165,9 @@ public final class MotherMentorPartnerClosureRepository {
             String snapshot = canReadSnapshots ? snapshotStatus(database, partnerId, visit.formId) : null;
             boolean canInferLegacy = snapshot == null ? enrollmentCanInferLegacy
                     : snapshot.isEmpty() || MotherMentorPartnerClosure.LEGACY_COMPLETED.equals(snapshot);
-            state = state.advance(visit.values, visit.serviceDate);
+            state = state.advance(visit.values, visit.serviceDate,
+                    MotherMentorStrikeHistory.recordedReason(visit.appVersion, visit.serviceDate,
+                            value(enrollment, DBConstants.KEY.MWENZI_TAREHE_YA_KUFUNGWA), projectedStatus));
             if (!state.isClosed() && canInferLegacy && visit.serviceDate.compareTo(today) < 0
                     && !visit.values.containsKey(DBConstants.KEY.MWENZI_STATUS)
                     && "completed".equals(visit.values.get(DBConstants.KEY.PARTNER_FOLLOW_UP_END))
@@ -219,7 +221,7 @@ public final class MotherMentorPartnerClosureRepository {
                 Map<String, String> values = MotherMentorVisitCompletion.observationValues(
                         event.optJSONArray("obs"));
                 String recorded = value(values, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE);
-                boolean valid = partnerLike(text(cursor, DBConstants.KEY.VISIT_TYPE), values)
+                boolean valid = !event.optBoolean("voided") && partnerLike(text(cursor, DBConstants.KEY.VISIT_TYPE), values)
                         && MotherMentorPartnerFollowUpVisitUtils.hasWorkflowSchema(values)
                         && currentLinkage.equals(linkage(values, partnerId))
                         && MotherMentorPartnerFollowUpVisitUtils.isWorkflowComplete(values)
@@ -231,7 +233,8 @@ public final class MotherMentorPartnerClosureRepository {
                 // Select the source revision before validation, so a correction can remove a strike.
                 candidates.add(new Evidence(id, formId, valid ? iso(date) : "",
                         timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP)),
-                        timestamp(event.opt("version")), json, values, valid));
+                        timestamp(event.opt("version")), json, values, valid,
+                        event.optInt("clientApplicationVersion")));
             }
         }
         Set<String> excludedForms = new HashSet<>();
@@ -368,9 +371,10 @@ public final class MotherMentorPartnerClosureRepository {
         private final String json;
         private final Map<String, String> values;
         private final boolean valid;
+        private final int appVersion;
 
         private Evidence(String id, String formId, String serviceDate, long eventTime,
-                long version, String json, Map<String, String> values, boolean valid) {
+                long version, String json, Map<String, String> values, boolean valid, int appVersion) {
             this.id = id;
             this.formId = formId;
             this.serviceDate = serviceDate;
@@ -379,6 +383,7 @@ public final class MotherMentorPartnerClosureRepository {
             this.json = json;
             this.values = values;
             this.valid = valid;
+            this.appVersion = appVersion;
         }
     }
 }

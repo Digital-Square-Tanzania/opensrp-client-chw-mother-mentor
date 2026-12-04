@@ -10,7 +10,7 @@ actions:
 name: step1_mama_tarehe_mtoto_alifariki
 description: Show the active Child EID tracing question
 priority: 1
-condition: "step1_follow_up_status == 'found' && step1_mama_child_status == 'deceased'"
+condition: "(step1_follow_up_status == 'found' && step1_mama_child_status == 'deceased') || (step1_follow_up_status == 'not_found' && step1_mtoto_not_found_reason == 'deceased')"
 actions:
   - "isRelevant = true"
 

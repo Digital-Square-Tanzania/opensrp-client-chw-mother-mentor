@@ -82,14 +82,13 @@ public final class MotherMentorAwaitedResults {
             String[] parts = sample.split("/");
             if (parts.length < 4) continue;
             LocalDate test = MotherMentorHeiSchedule.parseDate(parts[parts.length - 2]);
-            LocalDate receipt = MotherMentorHeiSchedule.parseDate(values.get(key(stage, RECEIPT)));
-            if (MotherMentorHeiSchedule.validDate(receipt, test, day)) return true;
+            if (test != null && day != null && !test.isAfter(day)) return true;
         }
         return false;
     }
 
     public static void append(Context context, JSONObject form, List<PendingTest> samples,
-            Map<String, String> saved, LocalDate day) throws JSONException {
+            Map<String, String> saved) throws JSONException {
         JSONArray fields = form.getJSONObject("step1").getJSONArray("fields");
         fields.put(field(WORKFLOW, "hidden").put("value", "true"));
         for (PendingTest sample : samples) {
@@ -102,9 +101,6 @@ public final class MotherMentorAwaitedResults {
             String done = key(stage, CONFIRMATION_DONE);
             String confirmation = key(stage, CONFIRMATION);
             String summary = context.getString(R.string.mothermentor_awaited_test, name, display(sample.getTestDate()));
-            if (sample.isOverdue(day)) {
-                summary += " · " + context.getString(R.string.mothermentor_eid_result_overdue);
-            }
             fields.put(field(key(stage, SAMPLE), "hidden").put("value", sample.getKey()));
             fields.put(note(key(stage, "note"), summary, MAMA_CHILD_STATUS, "alive"));
             String question = context.getString(R.string.mothermentor_awaited_question, name);
@@ -116,11 +112,6 @@ public final class MotherMentorAwaitedResults {
                 fields.put(radio(result, resultLabel, resultLabel, results(context))
                         .put("relevance", relevance(received, "yes")));
             }
-            String dateLabel = context.getString(R.string.mothermentor_awaited_receipt);
-            fields.put(field(key(stage, RECEIPT), "date_picker").put("hint", dateLabel)
-                    .put("display_format", "dd/MM/yyyy").put("min_date", display(sample.getTestDate()))
-                    .put("max_date", display(day)).put("expanded", false)
-                    .put("v_required", required(dateLabel)).put("relevance", relevance(received, "yes")));
             JSONArray confirmationOptions = results(context);
             if (!sample.isAwaitingConfirmation()) {
                 fields.put(radio(done, context.getString(R.string.mothermentor_awaited_confirmation_done),
@@ -135,7 +126,7 @@ public final class MotherMentorAwaitedResults {
                     confirmationLabel, confirmationOptions).put("relevance", relevance(
                             sample.isAwaitingConfirmation() ? received : done, "yes")));
             if (sample.getKey().equals(saved.get(key(stage, SAMPLE)))) {
-                for (String answer : new String[]{RECEIVED, RESULT, CONFIRMATION_DONE, CONFIRMATION, RECEIPT}) {
+                for (String answer : new String[]{RECEIVED, RESULT, CONFIRMATION_DONE, CONFIRMATION}) {
                     String key = key(stage, answer);
                     MotherMentorMotherChildUtils.put(form, key, saved.get(key));
                 }
@@ -154,7 +145,7 @@ public final class MotherMentorAwaitedResults {
                 MotherMentorMotherChildUtils.put(form, key(stage, RECEIVED), "");
             }
             if (!received) {
-                for (String field : new String[]{RESULT, RECEIPT, CONFIRMATION_DONE, CONFIRMATION}) {
+                for (String field : new String[]{RESULT, CONFIRMATION_DONE, CONFIRMATION}) {
                     MotherMentorMotherChildUtils.put(form, key(stage, field), "");
                 }
             } else if (!sample.isAwaitingConfirmation()) {

@@ -103,7 +103,7 @@ public class MotherMentorIitExitRepositoryTest {
         iitVisit("travel-first", "travel-first", "2020-04-11", 1, true, notFound("travelled"));
         iitVisit("travel-copy", "travel-first", "2020-04-11", 1, true, notFound("travelled"));
         iitVisit("other", "other", "2020-04-12", 1, true, notFound("other"));
-        iitVisit("pending", "pending", "2020-04-13", 1, false, notFound("travelled"));
+        iitVisit("pending", "pending", "2020-07-11", 1, false, notFound("travelled"));
         MotherMentorIitRepository.rebuild(db, CLIENT);
         MotherMentorIitState state = state();
         assertEquals(2, state.getVisitCount());
@@ -112,7 +112,7 @@ public class MotherMentorIitExitRepositoryTest {
         assertEquals(1, state.getOtherCount());
         assertFalse(state.isClosed());
         MotherMentorIitState preview = MotherMentorIitRepository.preview(db, CLIENT, null,
-                notFound("travelled"), LocalDate.parse("2020-04-13"));
+                notFound("travelled"), LocalDate.parse("2020-07-11"));
         assertEquals(MotherMentorIitState.LOST_TO_FOLLOW_UP, preview.getStatus());
         assertFalse(preview.requiresConfirmation());
         assertEquals("0", field(IIT, IS_CLOSED));
@@ -121,7 +121,7 @@ public class MotherMentorIitExitRepositoryTest {
         MotherMentorIitRepository.rebuild(db, CLIENT);
         assertEquals("I9", field(IIT, IIT_STATUS));
         assertEquals("3", field(IIT, IIT_COUNTER_HAJAPATIKANA));
-        assertEquals("2020-04-13", field(IIT, IIT_TAREHE_YA_KUFUNGWA));
+        assertEquals("2020-07-11", field(IIT, IIT_TAREHE_YA_KUFUNGWA));
         data.execSQL("DELETE FROM visits WHERE visit_id = 'pending'");
         MotherMentorIitRepository.rebuild(db, CLIENT);
         assertEquals("active", field(IIT, IIT_STATUS));
@@ -140,7 +140,7 @@ public class MotherMentorIitExitRepositoryTest {
             data.execSQL("DELETE FROM visits");
             for (int visit = 0; visit < 3; visit++) {
                 String id = "visit-" + visit;
-                iitVisit(id, id, "2020-04-" + (11 + visit), 1, true, notFound(reasons[index]));
+                iitVisit(id, id, visit == 2 ? "2020-07-11" : "2020-04-" + (11 + visit), 1, true, notFound(reasons[index]));
             }
             assertEquals(index == 0 ? "I7" : "I8", state().getStatus());
         }
@@ -154,13 +154,13 @@ public class MotherMentorIitExitRepositoryTest {
         assertEquals(0, state().getRefusedCount());
         assertEquals(0, state().getNotFoundCount());
         iitVisit("miss-3", "miss-3", "2020-04-16", 1, true, notReturned());
-        iitVisit("miss-4", "miss-4", "2020-04-17", 1, true, notReturned());
+        iitVisit("miss-4", "miss-4", "2020-07-15", 1, true, notReturned());
         assertEquals("I6", state().getStatus());
 
         data.execSQL("DELETE FROM visits");
         for (int visit = 0; visit < 3; visit++) {
             String id = "refuse-" + visit;
-            iitVisit(id, id, "2020-04-" + (11 + visit), 1, true, initial("refused"));
+            iitVisit(id, id, visit == 2 ? "2020-07-11" : "2020-04-" + (11 + visit), 1, true, initial("refused"));
         }
         assertEquals("I5", state().getStatus());
     }

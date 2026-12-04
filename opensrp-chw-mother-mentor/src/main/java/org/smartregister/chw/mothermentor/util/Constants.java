@@ -103,5 +103,6 @@ public interface Constants {
 
     interface PROFILE_TYPES {
         String MOTHERMENTOR_PROFILE = "mothermentor_profile";
+        String MOTHERMENTOR_HISTORY_PROFILE = "mothermentor_history_profile";
     }
 }

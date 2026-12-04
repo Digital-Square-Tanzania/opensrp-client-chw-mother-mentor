@@ -12,7 +12,7 @@
     <string name="mothermentor_mother_status_deceased">Amefariki</string>
     <string name="mothermentor_mother_status_moved_area">Amehama eneo</string>
     <string name="mothermentor_mother_status_moved_facility">Amehama kituo</string>
-    <string name="mothermentor_mother_status_not_found_other_3">Hajapatikana — Nyingine mara 3+</string>
+    <string name="mothermentor_mother_status_not_found_other_3">Hajapatikana — Nyingine</string>
     <string name="mothermentor_mother_status_pregnancy_loss">Mimba imeharibika</string>
     <string name="mothermentor_mother_status_stillbirth">Mtoto kuzaliwa mfu</string>
     <string name="mothermentor_mother_status_pregnancy_ended_other">Ujauzito umeisha — Nyingine</string>
@@ -22,7 +22,7 @@
     <string name="mothermentor_mother_close_note_deceased">Kadi ya Mama itafungwa kwa Amefariki. Kaya itafungwa tu kama hakuna mtoto hai wala Mama mwingine anayestahili.</string>
     <string name="mothermentor_mother_close_note_moved_area">Kadi ya Mama itafungwa kwa Amehama eneo. Kituo anachohamia kikijazwa kitahifadhiwa kwa uhamisho.</string>
     <string name="mothermentor_mother_close_note_moved_facility">Kadi ya Mama itafungwa kwa uhamisho kwenda kituo kilichorekodiwa.</string>
-    <string name="mothermentor_mother_close_note_not_found_other_3">Ziara tatu mfululizo za Hajapatikana — Nyingine zitafunga kadi hii. Sababu iliyoandikwa itahifadhiwa.</string>
+    <string name="mothermentor_mother_close_note_not_found_other_3">Sababu iliyoandikwa itahifadhiwa.</string>
     <string name="mothermentor_mother_close_note_pregnancy_loss">Kadi ya Mama itafungwa kwa Mimba imeharibika iliyorekodiwa.</string>
     <string name="mothermentor_mother_close_note_stillbirth">Kadi ya Mama itafungwa kwa Mtoto kuzaliwa mfu kulikorekodiwa.</string>
     <string name="mothermentor_mother_close_note_pregnancy_ended_other">Kadi ya Mama itafungwa kwa Ujauzito umeisha — Nyingine. Maelezo yaliyoandikwa yatahifadhiwa.</string>
