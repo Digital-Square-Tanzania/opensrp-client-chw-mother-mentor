@@ -18,6 +18,7 @@ import android.database.sqlite.SQLiteDatabase;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.json.JSONArray;
+import org.joda.time.LocalDate;
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -27,6 +28,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
+import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
 import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
@@ -45,7 +47,7 @@ public class MotherMentorHouseholdClosureRepositoryTest {
     private static final String HOUSEHOLDS = Constants.TABLES.MAMA_KINARA_HOUSEHOLD_ENROLMENT;
     private static final String HOUSEHOLD = "household";
     private static final String ENROLLMENT = "enrollment-one";
-    private static final String ENROLLED_AT = "2026-10-01T08:00:00.000+03:00";
+    private static final String ENROLLED_AT = "2026-07-01T08:00:00.000+03:00";
     private MotherMentorLibrary previousLibrary;
     private SQLiteDatabase data;
     private net.zetetic.database.sqlcipher.SQLiteDatabase database;
@@ -83,7 +85,7 @@ public class MotherMentorHouseholdClosureRepositoryTest {
         database.execSQL(VisitRepository.ADD_VISIT_GROUP_COLUMN);
         VisitDetailsRepository.createTable(database);
         insert(HOUSEHOLDS, map(BASE_ENTITY_ID, HOUSEHOLD, HOUSEHOLD_ID, HOUSEHOLD,
-                CONSENT, "ndiyo", ENROLLMENT_DATE, "2026-10-01", EVENT_DATE, ENROLLED_AT,
+                CONSENT, "ndiyo", ENROLLMENT_DATE, "2026-07-01", EVENT_DATE, ENROLLED_AT,
                 LAST_INTERACTED_WITH, "1", IS_CLOSED, "0"));
         enrollment(ENROLLMENT, ENROLLED_AT, 1);
     }
@@ -148,12 +150,12 @@ public class MotherMentorHouseholdClosureRepositoryTest {
     @Test
     public void matchingReasonsCloseSpecificallyWhileMixedReasonsCloseAsLtfu() throws Exception {
         for (int day = 2; day <= 4; day++) {
-            visit("visit-" + day, "form-" + day, "0" + day + "-10-2026", 1, missing("house_closed"));
+            visit("visit-" + day, "form-" + day, "0" + day + (day < 4 ? "-07-2026" : "-10-2026"), 1, missing("house_closed"));
         }
         MotherMentorHouseholdClosureRepository.upgrade(database);
         assertEquals("house_closed_3", state().getStatus());
         assertEquals(3, state().getHouseClosedCount());
-        updateVisit("visit-3", "form-3", "03-10-2026", 2, missing("other"));
+        updateVisit("visit-3", "form-3", "03-07-2026", 2, missing("other"));
         MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);
         assertEquals("lost_to_follow_up", state().getStatus());
         assertEquals(1, state().getHouseClosedCount());
@@ -163,15 +165,15 @@ public class MotherMentorHouseholdClosureRepositoryTest {
 
     @Test
     public void sourceRevisionsDeduplicateBeforeValidationAndCorrectedFoundReopens() throws Exception {
-        visit("one", "form-one", "02-10-2026", 1, missing("house_closed"));
-        visit("two", "form-two", "03-10-2026", 1, missing("house_closed"));
-        visit("two-copy", "form-two", "03-10-2026", 1, missing("house_closed"));
+        visit("one", "form-one", "02-07-2026", 1, missing("house_closed"));
+        visit("two", "form-two", "03-07-2026", 1, missing("house_closed"));
+        visit("two-copy", "form-two", "03-07-2026", 1, missing("house_closed"));
         MotherMentorHouseholdClosureRepository.upgrade(database);
         assertEquals(2, state().getHouseClosedCount());
         visit("three", "form-three", "04-10-2026", 1, missing("house_closed"));
         MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);
         assertTrue(state().isClosed());
-        updateVisit("two", "form-two", "03-10-2026", 2, found());
+        updateVisit("two", "form-two", "03-07-2026", 2, found());
         MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);
         assertFalse(state().isClosed());
         assertEquals(1, state().getHouseClosedCount());
@@ -180,20 +182,32 @@ public class MotherMentorHouseholdClosureRepositoryTest {
         assertEquals("4", scalar("SELECT count(*) FROM visits"));
         Map<String, String> invalid = missing("other");
         invalid.remove(HOUSEHOLD_NOT_FOUND_REASON_OTHER);
-        updateVisit("two", "form-two", "03-10-2026", 3, invalid);
+        updateVisit("two", "form-two", "03-07-2026", 3, invalid);
         MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);
         assertEquals(2, state().getHouseClosedCount());
-        assertFalse(state().isClosed());
+        assertTrue(state().isClosed());
+    }
+
+    @Test
+    public void onlyTheSameDayClosingVisitCanBeEdited() throws Exception {
+        visit("one", "form-one", "02-07-2026", 1, missing("house_closed"));
+        visit("three", "form-three", "02-10-2026", 1, missing("house_closed"));
+        MotherMentorHouseholdClosureRepository.upgrade(database);
+        Visit closing = MotherMentorChildEidDao.findVisit(database, "three");
+        assertTrue(MotherMentorHouseholdClosureRepository.isSameDayStrikeClosingVisit(
+                database, closing, LocalDate.parse("2026-10-02")));
+        assertFalse(MotherMentorHouseholdClosureRepository.isSameDayStrikeClosingVisit(
+                database, closing, LocalDate.parse("2026-10-03")));
     }
 
     @Test
     public void clinicalChronologyControlsTheWorkedExampleRegardlessOfImportOrder() throws Exception {
         visit("six", "form-six", "06-10-2026", 1, missing("house_closed"));
-        visit("two", "form-two", "02-10-2026", 1, missing("house_closed"));
-        visit("four", "form-four", "04-10-2026", 1, missing("house_closed"));
-        visit("one", "form-one", "01-10-2026", 1, missing("house_closed"));
-        visit("three", "form-three", "03-10-2026", 1, found());
-        visit("five", "form-five", "05-10-2026", 1, missing("house_closed"));
+        visit("two", "form-two", "02-07-2026", 1, missing("house_closed"));
+        visit("four", "form-four", "04-07-2026", 1, missing("house_closed"));
+        visit("one", "form-one", "01-07-2026", 1, missing("house_closed"));
+        visit("three", "form-three", "03-07-2026", 1, found());
+        visit("five", "form-five", "05-07-2026", 1, missing("house_closed"));
         MotherMentorHouseholdClosureRepository.upgrade(database);
         assertEquals("house_closed_3", state().getStatus());
         assertEquals("2026-10-06", state().getClosedDate());
@@ -202,8 +216,8 @@ public class MotherMentorHouseholdClosureRepositoryTest {
 
     @Test
     public void editingExcludesEveryAliasOfTheCurrentForm() throws Exception {
-        visit("one", "form-one", "02-10-2026", 1, missing("house_closed"));
-        visit("two", "form-two", "03-10-2026", 1, missing("house_closed"));
+        visit("one", "form-one", "02-07-2026", 1, missing("house_closed"));
+        visit("two", "form-two", "03-07-2026", 1, missing("house_closed"));
         visit("three", "form-three", "04-10-2026", 1, missing("house_closed"));
         visit("three-copy", "form-three", "04-10-2026", 1, missing("house_closed"));
         MotherMentorHouseholdClosureRepository.upgrade(database);
@@ -405,14 +419,14 @@ public class MotherMentorHouseholdClosureRepositoryTest {
 
     @Test
     public void voidedSourceRevisionRemovesItsStrikeWithoutRevivingAnOlderAlias() throws Exception {
-        visit("one", "form-one", "02-10-2026", 1, missing("house_closed"));
-        visit("two", "form-two", "03-10-2026", 1, missing("house_closed"));
-        visit("three", "form-three", "04-10-2026", 1, missing("house_closed"));
+        visit("one", "form-one", "02-07-2026", 1, missing("house_closed"));
+        visit("two", "form-two", "03-08-2026", 1, missing("house_closed"));
+        visit("three", "form-three", "02-10-2026", 1, missing("house_closed"));
         MotherMentorHouseholdClosureRepository.upgrade(database);
         assertTrue(state().isClosed());
-        String correction = new JSONObject(event("form-two", "03-10-2026", 2,
+        String correction = new JSONObject(event("form-one", "02-07-2026", 2,
                 missing("house_closed"))).put("voided", true).toString();
-        insert(VisitRepository.VISIT_TABLE, map(VISIT_ID, "two-voided", FORM_SUBMISSION_ID, "form-two",
+        insert(VisitRepository.VISIT_TABLE, map(VISIT_ID, "one-voided", FORM_SUBMISSION_ID, "form-one",
                 BASE_ENTITY_ID, HOUSEHOLD, PROCESSED, "1",
                 VISIT_TYPE, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES, VISIT_JSON, correction));
         MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);

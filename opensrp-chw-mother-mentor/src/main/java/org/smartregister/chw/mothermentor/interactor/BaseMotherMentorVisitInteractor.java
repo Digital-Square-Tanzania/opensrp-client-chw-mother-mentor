@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.VisibleForTesting;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
@@ -373,6 +374,22 @@ public class BaseMotherMentorVisitInteractor implements BaseMotherMentorVisitCon
     @VisibleForTesting
     public VisitRepository visitRepository() {
         return MotherMentorLibrary.getInstance().visitRepository();
+    }
+
+    /** Keep one replay identity and occurrence time when replacing a finalized visit's answers. */
+    protected void retainVisitRevision(Event event, Visit editedVisit) {
+        try {
+            Event previous = new Gson().fromJson(StringUtils.defaultIfBlank(
+                    editedVisit.getJson(), editedVisit.getPreProcessedJson()), Event.class);
+            if (previous == null) return;
+            event.setFormSubmissionId(editedVisit.getFormSubmissionId());
+            event.setEventId(editedVisit.getEventId());
+            if (StringUtils.isBlank(event.getEventId())) event.setEventId(previous.getEventId());
+            if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
+            event.setVersion(Math.max(event.getVersion(), previous.getVersion() + 1));
+        } catch (JsonParseException invalid) {
+            Timber.w(invalid, "Unable to restore the original Mother Mentor visit metadata");
+        }
     }
 
     protected void deleteOldVisit(String visitID) {

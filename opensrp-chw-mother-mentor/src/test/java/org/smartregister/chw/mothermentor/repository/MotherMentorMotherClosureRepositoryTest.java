@@ -49,7 +49,7 @@ public class MotherMentorMotherClosureRepositoryTest {
                 + " form_submission_id TEXT, processed INTEGER, visit_date INTEGER, updated_at INTEGER,"
                 + " created_at INTEGER, visit_json TEXT, pre_processed TEXT)");
         data.execSQL("INSERT INTO ec_mothermentor_enrollment VALUES ('mother','pregnant','',"
-                + "'2026-10-01T08:00:00.000+03:00','2026-10-01',1,0)");
+                + "'2026-07-01T08:00:00.000+03:00','2026-07-01',1,0)");
         data.execSQL("INSERT INTO ec_family_member VALUES ('mother','household','')");
         db = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
         when(db.rawQuery(anyString(), any(String[].class)))
@@ -94,7 +94,7 @@ public class MotherMentorMotherClosureRepositoryTest {
         })
                 .when(db)
                 .endTransaction();
-        enrollment("one", "2026-10-01T08:00:00.000+03:00");
+        enrollment("one", "2026-07-01T08:00:00.000+03:00");
     }
 
     @After
@@ -105,16 +105,16 @@ public class MotherMentorMotherClosureRepositoryTest {
     @Test
     public void otherCounterCountsUniqueFinalizedConsecutiveVisitsAndResetsOnFound()
             throws Exception {
-        visit("one", "one-source", "one", "2026-10-02", 1, true, other());
-        visit("one-replay", "one-source", "one", "2026-10-02", 2, true, other());
-        visit("two", "two-source", "one", "2026-10-03", 1, true, other());
-        visit("draft", "draft", "one", "2026-10-04", 1, false, other());
+        visit("one", "one-source", "one", "2026-07-02", 1, true, other());
+        visit("one-replay", "one-source", "one", "2026-07-02", 2, true, other());
+        visit("two", "two-source", "one", "2026-07-03", 1, true, other());
+        visit("draft", "draft", "one", "2026-07-04", 1, false, other());
         assertEquals(2, state().getOtherCount());
         assertFalse(state().isClosed());
-        visit("found", "found", "one", "2026-10-04", 1, true, found());
+        visit("found", "found", "one", "2026-07-04", 1, true, found());
         assertEquals(0, state().getOtherCount());
-        visit("three", "three", "one", "2026-10-05", 1, true, other());
-        visit("four", "four", "one", "2026-10-06", 1, true, other());
+        visit("three", "three", "one", "2026-07-05", 1, true, other());
+        visit("four", "four", "one", "2026-07-06", 1, true, other());
         visit("five", "five", "one", "2026-10-07", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         assertEquals("not_found_other_3", column(MAMA_STATUS));
@@ -127,8 +127,8 @@ public class MotherMentorMotherClosureRepositoryTest {
 
     @Test
     public void correctionVoidDeleteAndEditingExclusionReopenOnlyOwnedClosure() throws Exception {
-        visit("a", "a", "one", "2026-10-02", 1, true, other());
-        visit("b", "b", "one", "2026-10-03", 1, true, other());
+        visit("a", "a", "one", "2026-07-02", 1, true, other());
+        visit("b", "b", "one", "2026-07-03", 1, true, other());
         visit("c", "c", "one", "2026-10-04", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         assertTrue(MotherMentorMotherClosureRepository.isClosed(db, "mother"));
@@ -143,15 +143,15 @@ public class MotherMentorMotherClosureRepositoryTest {
     }
 
     @Test
-    public void previewDoesNotSaveOrLatchTheThirdStrikeAndUsesClinicalOrder() throws Exception {
-        visit("a", "a", "one", "2026-10-02", 1, true, other());
-        visit("b", "b", "one", "2026-10-03", 1, true, other());
+    public void previewDoesNotSaveOrLatchTheThreeMonthClosureAndUsesClinicalOrder() throws Exception {
+        visit("a", "a", "one", "2026-07-02", 1, true, other());
+        visit("b", "b", "one", "2026-07-03", 1, true, other());
         assertTrue(MotherMentorMotherClosureRepository
                         .preview(db, "mother", null, other(), new LocalDate(2026, 10, 4))
                         .isClosed());
         assertFalse(state().isClosed());
         assertEquals(2, count("visits"));
-        visit("found", "found", "one", "2026-10-04", 1, true, found());
+        visit("found", "found", "one", "2026-09-04", 1, true, found());
         assertFalse(MotherMentorMotherClosureRepository
                         .preview(db, "mother", null, other(), new LocalDate(2026, 10, 5))
                         .isClosed());
@@ -160,8 +160,8 @@ public class MotherMentorMotherClosureRepositoryTest {
     @Test
     public void newEnrollmentResetsCountersWithoutDeletingHistoryOrReusingSameDayOldUuid()
             throws Exception {
-        visit("a", "a", "one", "2026-10-02", 1, true, other());
-        visit("b", "b", "one", "2026-10-03", 1, true, other());
+        visit("a", "a", "one", "2026-07-02", 1, true, other());
+        visit("b", "b", "one", "2026-07-03", 1, true, other());
         visit("c", "c", "one", "2026-10-04", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         assertTrue(state().isClosed());

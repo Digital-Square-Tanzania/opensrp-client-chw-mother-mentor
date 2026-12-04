@@ -226,7 +226,10 @@ public final class MotherMentorIitRepository {
             String area = outcome == Outcome.MOVED_AREA ? value(evidence.values, FOLLOW_UP_MOVED_AREA) : "";
             String facility = outcome == Outcome.MOVED_FACILITY || (outcome == Outcome.MOVED_AREA && area.isEmpty())
                     ? value(evidence.values, IIT_KITUO_KIPYA) : "";
-            state = state.advance(outcome, evidence.date, facility, area, evidence.time);
+            state = state.advance(outcome, evidence.date, facility, area, evidence.time,
+                    MotherMentorStrikeHistory.recordedReason(evidence.appVersion, evidence.date.toString(),
+                            value(episode.enrollment, IIT_TAREHE_YA_KUFUNGWA),
+                            value(episode.enrollment, IIT_STATUS)));
             if (state.isClosed() && !evidence.cascadeEpisode.isEmpty()) {
                 state = state.withCascadeSourceEpisode(evidence.cascadeEpisode);
             }
@@ -363,7 +366,8 @@ public final class MotherMentorIitRepository {
                                             .equals(value(values, FOLLOW_UP_CATEGORY)))
                             && duringEpisode(episode.time, date, time)
                             && belongs(episode, visitEpisode, time);
-                    Evidence next = new Evidence(id, source, date, time, version, values, valid);
+                    Evidence next = new Evidence(id, source, date, time, version, values, valid,
+                            "", event.optInt("clientApplicationVersion"));
                     Evidence current = bySource.get(source);
                     if (current == null || revisionOrder().compare(next, current) > 0) bySource.put(source, next);
                 } catch (JSONException ignored) {
@@ -476,6 +480,7 @@ public final class MotherMentorIitRepository {
         final Map<String, String> values;
         final boolean valid;
         final String cascadeEpisode;
+        final int appVersion;
 
         Evidence(String id, String source, LocalDate date, long time, long version,
                 Map<String, String> values, boolean valid) {
@@ -484,6 +489,11 @@ public final class MotherMentorIitRepository {
 
         Evidence(String id, String source, LocalDate date, long time, long version,
                 Map<String, String> values, boolean valid, String cascadeEpisode) {
+            this(id, source, date, time, version, values, valid, cascadeEpisode, 0);
+        }
+
+        Evidence(String id, String source, LocalDate date, long time, long version,
+                Map<String, String> values, boolean valid, String cascadeEpisode, int appVersion) {
             this.id = id;
             this.source = source;
             this.date = date;
@@ -492,6 +502,7 @@ public final class MotherMentorIitRepository {
             this.values = values;
             this.valid = valid;
             this.cascadeEpisode = cascadeEpisode;
+            this.appVersion = appVersion;
         }
     }
 }

@@ -7,6 +7,7 @@ import net.zetetic.database.sqlcipher.SQLiteDatabase;
 
 import org.apache.commons.lang3.StringUtils;
 import org.joda.time.DateTime;
+import org.joda.time.LocalDate;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.domain.Visit;
@@ -116,6 +117,15 @@ public final class MotherMentorHouseholdClosureRepository {
         rebuildMemberExit(database, householdId);
     }
 
+    public static boolean isSameDayStrikeClosingVisit(SQLiteDatabase database, Visit visit, LocalDate today) {
+        if (visit == null || !Boolean.TRUE.equals(visit.getProcessed())
+                || !belongsToCurrentEnrollment(database, visit.getBaseEntityId(), visit.getJson())) return false;
+        String householdId = visit.getBaseEntityId();
+        MotherMentorHouseholdClosure state = getState(database, householdId, null);
+        return state.isConsecutiveClosure() && today.toString().equals(state.getClosedDate())
+                && !getState(database, householdId, visit.getVisitId()).isClosed();
+    }
+
     /** Own visit evidence only, used when a member projection is corrected or removed. */
     public static MotherMentorHouseholdClosure getVisitState(
             SQLiteDatabase database, String householdId, String excludedVisitId) {
@@ -126,7 +136,10 @@ public final class MotherMentorHouseholdClosureRepository {
         for (Evidence visit : evidence(database, householdId, excludedVisitId, episode)) {
             state = state.advance(visit.values.get(DBConstants.KEY.HOUSEHOLD_VISIT_TYPE),
                     visit.values.get(DBConstants.KEY.HOUSEHOLD_FOLLOW_UP_STATUS),
-                    visit.values.get(DBConstants.KEY.HOUSEHOLD_NOT_FOUND_REASON), visit.serviceDate);
+                    visit.values.get(DBConstants.KEY.HOUSEHOLD_NOT_FOUND_REASON), visit.serviceDate,
+                    MotherMentorStrikeHistory.recordedReason(visit.appVersion, visit.serviceDate,
+                            value(enrollment, DBConstants.KEY.KAYA_TAREHE_YA_KUFUNGWA),
+                            value(enrollment, DBConstants.KEY.KAYA_STATUS)));
         }
         return state;
     }
@@ -261,7 +274,8 @@ public final class MotherMentorHouseholdClosureRepository {
                             new Visit(), event, values) : null;
                     valid = valid && date != null && iso(date).compareTo(today) <= 0;
                     candidates.add(new Evidence(id, formId, valid ? iso(date) : "", eventTime,
-                            timestamp(event.opt("version")), json, values, valid));
+                            timestamp(event.opt("version")), json, values, valid,
+                            event.optInt("clientApplicationVersion")));
                 } catch (JSONException ignored) {
                     // Invalid imported events cannot contribute a strike or a reset.
                 }
@@ -427,9 +441,10 @@ public final class MotherMentorHouseholdClosureRepository {
         final String json;
         final Map<String, String> values;
         final boolean valid;
+        final int appVersion;
 
         Evidence(String id, String formId, String serviceDate, long eventTime, long version,
-                String json, Map<String, String> values, boolean valid) {
+                String json, Map<String, String> values, boolean valid, int appVersion) {
             this.id = id;
             this.formId = formId;
             this.serviceDate = serviceDate;
@@ -438,6 +453,7 @@ public final class MotherMentorHouseholdClosureRepository {
             this.json = json;
             this.values = values;
             this.valid = valid;
+            this.appVersion = appVersion;
         }
     }
 }

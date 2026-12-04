@@ -29,6 +29,8 @@ import org.smartregister.clientandeventmodel.Obs;
 
 import timber.log.Timber;
 
+import org.joda.time.LocalDate;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -49,6 +51,7 @@ public class MotherMentorHouseholdVisitInteractor extends BaseMotherMentorServic
             new LinkedHashMap<>();
     private final String householdTable;
     private boolean legacyVisit;
+    private boolean finalizeStrikeCorrection;
     private Date serviceDate = new Date();
     private String closureEditedVisitId;
     private String closureEnrollmentId;
@@ -235,8 +238,16 @@ public class MotherMentorHouseholdVisitInteractor extends BaseMotherMentorServic
     @Override
     protected String submitVisit(boolean editMode, String memberId,
             Map<String, BaseMotherMentorVisitAction> map, String parentEventType) throws Exception {
-        if (loadClosureState(memberId, null).isClosed()
-                || !StringUtils.equals(closureCurrentEnrollmentId,
+        finalizeStrikeCorrection = false;
+        if (loadClosureState(memberId, null).isClosed()) {
+            Visit latest = editMode ? loadClosureEditingVisit(memberId) : null;
+            if (latest == null || !StringUtils.equals(closureEditedVisitId, latest.getVisitId())
+                    || !MotherMentorHouseholdClosureRepository.isSameDayStrikeClosingVisit(
+                            MotherMentorLibrary.getInstance().getRepository().getReadableDatabase(),
+                            latest, LocalDate.now())) return null;
+            finalizeStrikeCorrection = true;
+        }
+        if (!StringUtils.equals(closureCurrentEnrollmentId,
                         loadHouseholdEnrollmentId(memberId))
                 || (editMode && !isClosureVisitCurrentEnrollment(
                         memberId, closureEditingEventJson))) return null;
@@ -258,6 +269,13 @@ public class MotherMentorHouseholdVisitInteractor extends BaseMotherMentorServic
         }
     }
 
+    @Override
+    protected void assignVisitSource(Event event, Visit editedVisit) {
+        super.assignVisitSource(event, editedVisit);
+        if (legacyVisit || editedVisit == null || StringUtils.isBlank(editedVisit.getFormSubmissionId())) return;
+        retainVisitRevision(event, editedVisit);
+    }
+
     /** Project the current form using the same episode and answers as the saved event. */
     public MotherMentorHouseholdClosure previewClosure() {
         if (legacyVisit || memberObject == null) return MotherMentorHouseholdClosure.active();
@@ -276,7 +294,7 @@ public class MotherMentorHouseholdVisitInteractor extends BaseMotherMentorServic
 
     @Override
     protected boolean shouldSubmitOnSave() {
-        return super.shouldSubmitOnSave() || previewClosure().isConsecutiveClosure();
+        return finalizeStrikeCorrection || super.shouldSubmitOnSave() || previewClosure().isConsecutiveClosure();
     }
 
     private Map<String, String> currentClosureAnswers() {

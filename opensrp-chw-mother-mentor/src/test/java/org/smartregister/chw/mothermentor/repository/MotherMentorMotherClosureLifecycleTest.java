@@ -63,7 +63,7 @@ public class MotherMentorMotherClosureLifecycleTest {
                 + " created_at INTEGER, visit_json TEXT, pre_processed TEXT, visit_group TEXT, parent_visit_id TEXT)");
         data.execSQL("CREATE TABLE visit_details (visit_id TEXT)");
         data.execSQL("INSERT INTO ec_mothermentor_enrollment VALUES ('mother','pregnant','',"
-                + "'2026-10-01T08:00:00.000+03:00','2026-10-01',1,0)");
+                + "'2026-07-01T08:00:00.000+03:00','2026-07-01',1,0)");
         data.execSQL("INSERT INTO ec_family_member VALUES ('mother','household','')");
         db = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
         when(db.rawQuery(anyString(), nullable(String[].class)))
@@ -108,7 +108,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         })
                 .when(db)
                 .endTransaction();
-        enrollment("one", "2026-10-01T08:00:00.000+03:00");
+        enrollment("one", "2026-07-01T08:00:00.000+03:00");
         previous = ReflectionHelpers.getStaticField(MotherMentorLibrary.class, "instance");
         MotherMentorLibrary library = mock(MotherMentorLibrary.class);
         when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
@@ -128,10 +128,10 @@ public class MotherMentorMotherClosureLifecycleTest {
     }
 
     @Test
-    public void completingAndDeletingTheThirdVisitRebuildsClosureFromFinalizedHistory()
+    public void completingAndDeletingTheThreeMonthVisitRebuildsClosureFromFinalizedHistory()
             throws Exception {
-        visit("one", "one", "one", "2026-10-02", 1, true, other());
-        visit("two", "two", "one", "2026-10-03", 1, true, other());
+        visit("one", "one", "one", "2026-07-02", 1, true, other());
+        visit("two", "two", "one", "2026-07-03", 1, true, other());
         visit("draft", "three", "one", "2026-10-04", 1, false, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         assertEquals("active", column(MAMA_STATUS));
@@ -149,8 +149,8 @@ public class MotherMentorMotherClosureLifecycleTest {
     @Test
     public void savingFinalizedEvidenceUpdatesClosureWithoutAnExtraProcessingPass()
             throws Exception {
-        visit("one", "one", "one", "2026-10-02", 1, true, other());
-        visit("two", "two", "one", "2026-10-03", 1, true, other());
+        visit("one", "one", "one", "2026-07-02", 1, true, other());
+        visit("two", "two", "one", "2026-07-03", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         visit("third", "three", "one", "2026-10-04", 1, true, other());
         FixtureVisits visits = new FixtureVisits();
@@ -164,8 +164,8 @@ public class MotherMentorMotherClosureLifecycleTest {
     @Test
     public void synchronizedCorrectionRebuildsClosureUsingTheUpdatedCanonicalVisit()
             throws Exception {
-        visit("one", "one", "one", "2026-10-02", 1, true, other());
-        visit("two", "two", "one", "2026-10-03", 1, true, other());
+        visit("one", "one", "one", "2026-07-02", 1, true, other());
+        visit("two", "two", "one", "2026-07-03", 1, true, other());
         visit("third", "three", "one", "2026-10-04", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         assertEquals("not_found_other_3", column(MAMA_STATUS));
@@ -190,8 +190,8 @@ public class MotherMentorMotherClosureLifecycleTest {
 
     @Test
     public void householdEnrollmentReplayRebuildsOnlyMothersInTheCurrentFamily() throws Exception {
-        visit("one", "one", "one", "2026-10-02", 1, true, other());
-        visit("two", "two", "one", "2026-10-03", 1, true, other());
+        visit("one", "one", "one", "2026-07-02", 1, true, other());
+        visit("two", "two", "one", "2026-07-03", 1, true, other());
         visit("three", "three", "one", "2026-10-04", 1, true, other());
         MotherMentorMotherClosureRepository.upgrade(db);
         data.execSQL("UPDATE ec_mothermentor_enrollment SET is_closed=0,mama_status='active'");

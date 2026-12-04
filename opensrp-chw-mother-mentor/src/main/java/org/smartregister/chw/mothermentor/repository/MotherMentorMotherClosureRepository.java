@@ -122,7 +122,8 @@ public final class MotherMentorMotherClosureRepository {
                 evidence.add(new Evidence(visit.getVisitId(), values,
                         MotherMentorMotherVisitDao.getServiceDate(visit),
                         visit.getDate() == null ? 0 : visit.getDate().getTime(),
-                        MotherMentorIitRepository.timestamp(event.opt(EVENT_DATE_TIMESTAMP))));
+                        MotherMentorIitRepository.timestamp(event.opt(EVENT_DATE_TIMESTAMP)),
+                        event.optInt("clientApplicationVersion")));
             } catch (JSONException ignored) {
                 // Malformed source events cannot close a card or advance a counter.
             }
@@ -132,13 +133,13 @@ public final class MotherMentorMotherClosureRepository {
                 && (context.getEnrollmentTime() == 0
                         || !date.isBefore(new LocalDate(context.getEnrollmentTime())))) {
             preview = new Evidence("~preview", new HashMap<>(answers), date,
-                    System.currentTimeMillis(), 0);
+                    System.currentTimeMillis(), 0, 0);
             for (Visit previous : MotherMentorMotherVisitDao.getFinalizedVisits(db, motherId, null)) {
                 if (StringUtils.isNotBlank(excludedVisitId)
                         && (excludedVisitId.equals(previous.getVisitId())
                                 || excludedVisitId.equals(previous.getFormSubmissionId()))) {
                     preview = new Evidence(previous.getVisitId(), new HashMap<>(answers), date,
-                            previous.getDate() == null ? 0 : previous.getDate().getTime(), 0);
+                            previous.getDate() == null ? 0 : previous.getDate().getTime(), 0, 0);
                     break;
                 }
             }
@@ -193,6 +194,7 @@ public final class MotherMentorMotherClosureRepository {
         evidence.sort(Comparator.comparing((Evidence item) -> item.date)
                 .thenComparingLong(item -> replayIit && item.sourceTime > 0 ? item.sourceTime : item.order)
                 .thenComparing(item -> item.id));
+        Map<String, String> row = enrollment(db, motherId);
         for (Evidence item : evidence) {
             Map<String, String> values = new HashMap<>(item.values);
             values.put(MAMA_ENROLLMENT_PREGNANCY_STATUS, context.getEnrollmentPregnancyStatus());
@@ -209,7 +211,9 @@ public final class MotherMentorMotherClosureRepository {
             state = state.advance(outcome, item.date.toString(),
                     value(values, outcome == VisitOutcome.PREGNANCY_ENDED_OTHER
                             ? MAMA_PREGNANCY_OUTCOME_OTHER : MAMA_SABABU_NYINGINE_TEXT),
-                    value(values, MAMA_KITUO_KIPYA));
+                    value(values, MAMA_KITUO_KIPYA),
+                    MotherMentorStrikeHistory.recordedReason(item.appVersion, item.date.toString(),
+                            value(row, MAMA_TAREHE_YA_KUFUNGWA), value(row, MAMA_STATUS)));
             if (state.isClosed()) return new ClosureSource(state, item.sourceTime, item.cascadeEpisode);
         }
         // A corrected module visit can never resurrect a client whose shared record is deceased.
@@ -634,8 +638,9 @@ public final class MotherMentorMotherClosureRepository {
         final long order;
         final long sourceTime;
         final String cascadeEpisode;
+        final int appVersion;
 
-        Evidence(String id, Map<String, String> values, LocalDate date, long order, long sourceTime) {
+        Evidence(String id, Map<String, String> values, LocalDate date, long order, long sourceTime, int appVersion) {
             this.id = id;
             this.values = values;
             this.date = date;
@@ -643,6 +648,7 @@ public final class MotherMentorMotherClosureRepository {
             this.order = order;
             this.sourceTime = sourceTime;
             this.cascadeEpisode = "";
+            this.appVersion = appVersion;
         }
 
         Evidence(String id, VisitOutcome outcome, LocalDate date, String facility) {
@@ -658,6 +664,7 @@ public final class MotherMentorMotherClosureRepository {
             this.order = Long.MAX_VALUE;
             this.sourceTime = sourceTime;
             this.cascadeEpisode = cascadeEpisode;
+            this.appVersion = 0;
         }
     }
 

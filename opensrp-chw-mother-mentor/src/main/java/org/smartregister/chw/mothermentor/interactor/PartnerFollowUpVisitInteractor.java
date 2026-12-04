@@ -343,6 +343,13 @@ public class PartnerFollowUpVisitInteractor extends BaseMotherMentorServiceVisit
         putObservation(event, DBConstants.KEY.PARTNER_FOLLOW_UP_END, end);
     }
 
+    @Override
+    protected void assignVisitSource(Event event, Visit editedVisit) {
+        super.assignVisitSource(event, editedVisit);
+        if (!frozenContext || editedVisit == null || StringUtils.isBlank(editedVisit.getFormSubmissionId())) return;
+        retainVisitRevision(event, editedVisit);
+    }
+
     /** Project the current form using the same linkage and answers as the saved event. */
     public MotherMentorPartnerClosure previewClosure() {
         if (memberObject == null) return MotherMentorPartnerClosure.active();

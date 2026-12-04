@@ -535,7 +535,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("awaiting_confirm", state().getReferralState());
     }
 
-    @Test public void attendanceResetsStrikesAndThirdUniqueNonattendanceClosesOnlyTheChild() throws Exception {
+    @Test public void attendanceResetsStrikesAndThreeMonthsOfNonattendanceClosesOnlyTheChild() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
         visit("agree", "agree", "child", first("agreed"), day, 1, true, false, 9);
@@ -551,7 +551,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(0, state().getNonAttendanceCount());
         for (int index = 3; index <= 5; index++) {
             String id = "strike-" + index;
-            visit(id, id, "child", noAttendance, day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", noAttendance, index == 5 ? day.plusDays(3).plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         MotherMentorChildEidRepository.rebuild(db, "child");
         assertEquals(3, state().getNonAttendanceCount());
@@ -565,12 +565,12 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(2, state().getNonAttendanceCount());
     }
 
-    @Test public void refusalAndNotFoundOtherCloseAtThreeAndSuppressTheOriginalMissedTest() throws Exception {
+    @Test public void refusalAndNotFoundOtherCloseAtThreeMonthsAndSuppressTheOriginalMissedTest() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
         for (int index = 0; index < 3; index++) {
             String id = "refusal-" + index;
-            visit(id, id, "child", first("refused"), day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", first("refused"), index == 2 ? day.plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         MotherMentorChildEidRepository.rebuild(db, "child");
         assertEquals(MotherMentorChildEidExit.E8, state().getVisitExit());
@@ -592,7 +592,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals(0, state().getOtherCount());
         for (int index = 2; index <= 4; index++) {
             String id = "other-" + index;
-            visit(id, id, "child", absent, day.plusDays(index), 1, true, false, 9);
+            visit(id, id, "child", absent, index == 4 ? day.plusDays(2).plusMonths(3) : day.plusDays(index), 1, true, false, 9);
         }
         assertEquals(MotherMentorChildEidExit.E10, state().getVisitExit());
         assertFalse(MotherMentorMotherClosureRepository.getState(db, "mother", null).isClosed());

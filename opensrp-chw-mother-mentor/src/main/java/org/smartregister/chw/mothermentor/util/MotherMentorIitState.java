@@ -39,12 +39,13 @@ public final class MotherMentorIitState {
     private final int travelledCount;
     private final int otherCount;
     private final int notFoundCount;
+    private final MotherMentorStrikeRun strikeRun;
 
     private MotherMentorIitState(String enrollmentId, String missedAppointmentDate,
             String linkedMotherId, String status, LocalDate closedDate, String newFacility,
             String movedArea, long closureTime, String cascadeSourceEpisode, String returnState, int visitCount,
             int refusedCount, int notReturnedCount,
-            int travelledCount, int otherCount, int notFoundCount) {
+            int travelledCount, int otherCount, int notFoundCount, MotherMentorStrikeRun strikeRun) {
         this.enrollmentId = enrollmentId;
         this.missedAppointmentDate = missedAppointmentDate;
         this.linkedMotherId = linkedMotherId;
@@ -61,6 +62,7 @@ public final class MotherMentorIitState {
         this.travelledCount = travelledCount;
         this.otherCount = otherCount;
         this.notFoundCount = notFoundCount;
+        this.strikeRun = strikeRun;
     }
 
     public static MotherMentorIitState active() {
@@ -70,7 +72,7 @@ public final class MotherMentorIitState {
     public static MotherMentorIitState active(String enrollmentId, String missedAppointmentDate,
             String linkedMotherId, int visitCount) {
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId, ACTIVE,
-                null, "", "", 0, "", NONE, visitCount, 0, 0, 0, 0, 0);
+                null, "", "", 0, "", NONE, visitCount, 0, 0, 0, 0, 0, MotherMentorStrikeRun.EMPTY);
     }
 
     public MotherMentorIitState close(String outcome, LocalDate date, String facility) {
@@ -81,7 +83,7 @@ public final class MotherMentorIitState {
         if (isClosed()) return this;
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId,
                 outcome, date, facility, "", time, "", returnState, visitCount, refusedCount, notReturnedCount,
-                travelledCount, otherCount, notFoundCount);
+                travelledCount, otherCount, notFoundCount, strikeRun);
     }
 
     public MotherMentorIitState advance(Outcome outcome, LocalDate date, String facility, long time) {
@@ -89,6 +91,11 @@ public final class MotherMentorIitState {
     }
 
     public MotherMentorIitState advance(Outcome outcome, LocalDate date, String facility, String area, long time) {
+        return advance(outcome, date, facility, area, time, "");
+    }
+
+    public MotherMentorIitState advance(Outcome outcome, LocalDate date, String facility, String area, long time,
+            String recordedLegacyReason) {
         if (isClosed() || outcome == null) return this;
         int refused = outcome == Outcome.REFUSED ? refusedCount + 1 : 0;
         int notReturned = outcome == Outcome.NOT_RETURNED ? notReturnedCount + 1 : 0;
@@ -98,38 +105,54 @@ public final class MotherMentorIitState {
                 || outcome == Outcome.MOVED_FACILITY;
         int notFound = outcome == Outcome.TRAVELLED || outcome == Outcome.OTHER ? notFoundCount + 1
                 : immediateNotFound ? notFoundCount : 0;
-        String next = exit(outcome, refused, notReturned, travelled, other, notFound);
+        String strike = strikeReason(outcome, travelled, other, notFound);
+        MotherMentorStrikeRun nextRun = strikeRun.advance(notFound > 0 && !immediateNotFound
+                ? LOST_TO_FOLLOW_UP : strike, date);
+        boolean legacyClosure = matchesLegacyClosure(recordedLegacyReason, refused, notReturned, travelled, other, notFound);
+        String next = exit(outcome, legacyClosure ? recordedLegacyReason : nextRun.hasElapsed(date) ? strike : null);
         boolean closed = !ACTIVE.equals(next);
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId,
                 next, closed ? date : null, facility, area, closed ? time : 0, "",
                 outcome == Outcome.AGREED ? REFERRED : returnState, visitCount, refused, notReturned,
-                travelled, other, notFound);
+                travelled, other, notFound, nextRun);
     }
 
     public MotherMentorIitState withCascadeSourceEpisode(String episode) {
         return new MotherMentorIitState(enrollmentId, missedAppointmentDate, linkedMotherId, status,
                 closedDate, newFacility, movedArea, closureTime, episode, returnState, visitCount, refusedCount,
-                notReturnedCount, travelledCount, otherCount, notFoundCount);
+                notReturnedCount, travelledCount, otherCount, notFoundCount, strikeRun);
     }
 
-    private static String exit(Outcome outcome, int refused, int notReturned, int travelled,
-            int other, int notFound) {
+    private static boolean matchesLegacyClosure(String reason, int refused, int notReturned,
+            int travelled, int other, int notFound) {
+        switch (reason) {
+            case REFUSED_THREE_TIMES: return refused >= 3;
+            case NOT_RETURNED_THREE_TIMES: return notReturned >= 3;
+            case TRAVELLED_THREE_TIMES: return travelled >= 3;
+            case OTHER_THREE_TIMES: return other >= 3;
+            case LOST_TO_FOLLOW_UP: return notFound >= 3;
+            default: return false;
+        }
+    }
+
+    private static String strikeReason(Outcome outcome, int travelled, int other, int notFound) {
+        switch (outcome) {
+            case REFUSED: return REFUSED_THREE_TIMES;
+            case NOT_RETURNED: return NOT_RETURNED_THREE_TIMES;
+            case TRAVELLED: return travelled == notFound ? TRAVELLED_THREE_TIMES : LOST_TO_FOLLOW_UP;
+            case OTHER: return other == notFound ? OTHER_THREE_TIMES : LOST_TO_FOLLOW_UP;
+            default: return null;
+        }
+    }
+
+    private static String exit(Outcome outcome, String strike) {
         switch (outcome) {
             case RETURNED: return RETURNED_TO_CARE;
             case DECEASED: return DECEASED;
             case MOVED_AREA: return MOVED_AREA;
             case MOVED_FACILITY: return MOVED_FACILITY;
-            case REFUSED: return refused >= 3 ? REFUSED_THREE_TIMES : ACTIVE;
-            case NOT_RETURNED: return notReturned >= 3 ? NOT_RETURNED_THREE_TIMES : ACTIVE;
-            case TRAVELLED:
-                if (travelled >= 3) return TRAVELLED_THREE_TIMES;
-                break;
-            case OTHER:
-                if (other >= 3) return OTHER_THREE_TIMES;
-                break;
-            default: break;
+            default: return strike == null ? ACTIVE : strike;
         }
-        return notFound >= 3 ? LOST_TO_FOLLOW_UP : ACTIVE;
     }
 
     public String getEnrollmentId() { return enrollmentId; }
