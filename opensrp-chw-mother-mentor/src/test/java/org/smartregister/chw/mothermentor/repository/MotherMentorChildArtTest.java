@@ -79,12 +79,13 @@ public class MotherMentorChildArtTest {
                 new MotherMentorMotherResultEvent.PendingTest("synthetic", Stage.SIX_WEEKS, sampleDate, false);
         JSONObject mother = form("mothermentor_visit_child");
         List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(sample);
-        MotherMentorAwaitedResults.append(context, mother, samples, Collections.emptyMap(), sampleDate);
+        MotherMentorAwaitedResults.append(context, mother, samples, Collections.emptyMap());
         MotherMentorChildArt.prepareVisit(mother, context, MotherMentorChildArt.motherQuestions("", samples), false, "");
         String awaited = MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.RESULT);
         set(mother, MAMA_CHILD_STATUS, "alive");
         set(mother, MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIVED), "yes");
         set(mother, awaited, "positive");
+        assertNull(field(mother, MTOTO_RESULT_RECEIVED_DATE));
         assertTrue(relevant(mother, after(awaited)));
         assertTrue(index(mother, after(awaited)) < index(mother,
                 MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.CONFIRMATION_DONE)));
@@ -98,6 +99,7 @@ public class MotherMentorChildArtTest {
         set(eid, MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
         set(eid, MTOTO_RESULT_RECEIVED, "yes");
         set(eid, MTOTO_RECEIVED_RESULT, "positive");
+        assertNull(field(eid, MTOTO_RESULT_RECEIVED_DATE));
         String art = after(MTOTO_RECEIVED_RESULT);
         assertTrue(relevant(eid, art));
         assertEquals("Mtoto ameanzishiwa matibabu (ART)?", field(eid, art).getString("label"));
@@ -159,8 +161,8 @@ public class MotherMentorChildArtTest {
         LocalDate today = new LocalDate(2026, 12, 4);
         MotherMentorMotherResultEvent.PendingTest sample =
                 new MotherMentorMotherResultEvent.PendingTest("synthetic", Stage.SIX_WEEKS, today.minusDays(7), false);
-        assertFalse(new MotherMentorMotherResultEvent.Answers("positive", today, "no", "").isArtComplete(sample));
-        assertTrue(new MotherMentorMotherResultEvent.Answers("positive", today, "no", "", "no").isArtComplete(sample));
+        assertFalse(new MotherMentorMotherResultEvent.Answers("positive", null, "no", "").isValid(sample, today));
+        assertTrue(new MotherMentorMotherResultEvent.Answers("positive", null, "no", "", "no").isValid(sample, today));
         assertEquals("", new MotherMentorMotherResultEvent.Answers("negative", today, "", "", "yes").getArtAnswer());
 
         JSONObject confirmation = form("mothermentor_child_eid_record_result");
