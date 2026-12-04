@@ -4,7 +4,10 @@ Notable changes to the Mother Mentor Android library are recorded here.
 Versions below are Maven snapshot coordinates; `VERSION_CODE` is the library's
 Android version code.
 
-## Unreleased
+## 1.0.1-SNAPSHOT — 2026-12-05
+
+Release the verified Mother Mentor UAT fixes with version code 82. Earlier
+candidate coordinates below document the builds used during verification.
 
 ### Added
 
