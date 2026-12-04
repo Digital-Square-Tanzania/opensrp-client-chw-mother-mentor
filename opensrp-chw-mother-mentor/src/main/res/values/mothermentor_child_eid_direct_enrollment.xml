@@ -4,6 +4,8 @@
     <string name="mothermentor_eid_direct_household">Household</string>
     <string name="mothermentor_eid_direct_hei">HEI number (optional)</string>
     <string name="mothermentor_eid_direct_hei_invalid">Enter a valid HEI number: 00-00-0000-000000-C00</string>
+    <string name="mothermentor_eid_direct_ctc_known">Is the mother\'s CTC number known?</string>
+    <string name="mothermentor_eid_direct_hei_nm_invalid">Invalid HEI number. Example: 01-02-0300-NM0001-C01</string>
     <string name="mothermentor_eid_direct_hei_duplicate">This HEI number is already in use.</string>
     <string name="mothermentor_eid_direct_caregiver">Caregiver name</string>
     <string name="mothermentor_eid_direct_relationship">Caregiver relationship to the child</string>

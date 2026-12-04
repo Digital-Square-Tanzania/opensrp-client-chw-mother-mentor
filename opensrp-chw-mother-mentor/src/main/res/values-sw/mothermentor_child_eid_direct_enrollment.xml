@@ -4,6 +4,8 @@
     <string name="mothermentor_eid_direct_household">Kaya</string>
     <string name="mothermentor_eid_direct_hei">Namba ya HEI (hiari)</string>
     <string name="mothermentor_eid_direct_hei_invalid">Jaza namba ya HEI sahihi: 00-00-0000-000000-C00</string>
+    <string name="mothermentor_eid_direct_ctc_known">Namba ya CTC ya mama inajulikana?</string>
+    <string name="mothermentor_eid_direct_hei_nm_invalid">Namba ya HEI si sahihi. Mfano: 01-02-0300-NM0001-C01</string>
     <string name="mothermentor_eid_direct_hei_duplicate">Namba hii ya HEI tayari imetumika.</string>
     <string name="mothermentor_eid_direct_caregiver">Jina la mlezi</string>
     <string name="mothermentor_eid_direct_relationship">Uhusiano wa mlezi na mtoto</string>
