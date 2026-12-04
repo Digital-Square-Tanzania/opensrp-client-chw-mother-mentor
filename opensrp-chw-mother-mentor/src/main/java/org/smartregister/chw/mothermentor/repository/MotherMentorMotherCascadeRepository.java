@@ -15,6 +15,7 @@ import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.processor.HouseholdEnrolmentEventProcessor;
 import org.smartregister.chw.mothermentor.util.Constants;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorHouseholdClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure.VisitOutcome;
@@ -485,6 +486,17 @@ public final class MotherMentorMotherCascadeRepository {
             episode = latest.id; started = latest.date;
         }
         return new Target(table, id, episode, started, row);
+    }
+
+    public static LocalDate enrollmentDay(SQLiteDatabase db, String id, MotherMentorFollowUpType type) {
+        String eventType = type == MotherMentorFollowUpType.MOTHER_IIT ? Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_IIT
+                : type == MotherMentorFollowUpType.PARTNER ? Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_PARTNER
+                        : Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_CHILD_EID;
+        Enrollment enrollment = latestEnrollment(db, id, eventType);
+        if (enrollment != null) return enrollment.date;
+        Map<String, String> row = row(db, type.getEnrollmentTable(), id);
+        return MotherMentorMotherPregnancyUtils.parseDate(StringUtils.defaultIfBlank(
+                row.get(EVENT_DATE), row.get(ENROLLMENT_DATE)));
     }
 
     static Enrollment latestEnrollment(SQLiteDatabase db, String id, String type) {

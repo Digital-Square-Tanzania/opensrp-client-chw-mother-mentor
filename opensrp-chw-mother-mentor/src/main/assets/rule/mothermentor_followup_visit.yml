@@ -81,3 +81,10 @@ priority: 1
 condition: "step1_follow_up_reason.equalsIgnoreCase('never_started_treatment') && step1_follow_up_outcome.equalsIgnoreCase('client_found') && step1_tb_treatment_initiated.equalsIgnoreCase('yes')"
 actions:
   - "isRelevant = true"
+---
+name: step1_mothermentor_death_date
+description: Show the required date when the client is recorded as deceased
+priority: 1
+condition: "step1_follow_up_outcome == 'client_deceased'"
+actions:
+  - "isRelevant = true"

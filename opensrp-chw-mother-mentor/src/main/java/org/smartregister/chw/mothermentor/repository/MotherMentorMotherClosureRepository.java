@@ -13,6 +13,7 @@ import org.joda.time.LocalDate;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.Constants;
@@ -215,8 +216,10 @@ public final class MotherMentorMotherClosureRepository {
         String death = sharedDeath(db, motherId);
         LocalDate died = MotherMentorMotherPregnancyUtils.parseDate(death);
         if (!death.isEmpty()) {
+            LocalDate recorded = MotherMentorDao.getDeathRecordedOn(db, motherId);
+            LocalDate closed = recorded == null ? died : recorded;
             return new ClosureSource(state.advance(VisitOutcome.DECEASED,
-                    died == null ? "" : died.toString()), 0);
+                    closed == null ? "" : closed.toString()), 0);
         }
         return new ClosureSource(state, 0);
     }
@@ -480,7 +483,8 @@ public final class MotherMentorMotherClosureRepository {
             VisitOutcome childExit = childOutcome(MotherMentorMotherChildRepository.closingOutcome(children, answers, today));
             if (childExit != null) outcome = childExit;
         }
-        if (outcome != VisitOutcome.STILLBIRTH && outcome != VisitOutcome.CHILD_DECEASED
+        if (outcome != VisitOutcome.DECEASED && outcome != VisitOutcome.STILLBIRTH
+                && outcome != VisitOutcome.CHILD_DECEASED
                 && outcome != VisitOutcome.CHILD_CONFIRMED_POSITIVE && outcome != VisitOutcome.GRADUATED) {
             return false;
         }

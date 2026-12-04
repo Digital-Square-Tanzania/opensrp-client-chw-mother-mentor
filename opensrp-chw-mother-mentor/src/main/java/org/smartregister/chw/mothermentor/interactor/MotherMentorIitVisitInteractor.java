@@ -78,7 +78,7 @@ public class MotherMentorIitVisitInteractor extends BaseMotherMentorFollowUpVisi
     @Override
     protected BaseMotherMentorVisitAction.MotherMentorVisitActionHelper createStatusActionHelper(
             Runnable onStatusChanged) {
-        return new MotherMentorIitStatusActionHelper(onStatusChanged);
+        return new MotherMentorIitStatusActionHelper(onStatusChanged, memberObject, serviceDate);
     }
 
     @Override

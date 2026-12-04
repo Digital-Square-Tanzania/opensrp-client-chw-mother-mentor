@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mothermentor_death_date_after_visit">The date of death cannot be after the visit date.</string>
+    <string name="mothermentor_death_date_before_eligibility">The date of death cannot be before the date of birth or enrolment.</string>
+</resources>

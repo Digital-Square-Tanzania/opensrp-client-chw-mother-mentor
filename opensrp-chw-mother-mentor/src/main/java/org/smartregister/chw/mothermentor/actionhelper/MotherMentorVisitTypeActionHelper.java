@@ -22,6 +22,7 @@ import org.smartregister.chw.mothermentor.R;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherDeliveryRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
@@ -132,6 +133,8 @@ public class MotherMentorVisitTypeActionHelper extends BaseMotherMentorActionHel
                                     form, DBConstants.KEY.MAMA_KITUO_KIPYA));
                 }
             }
+            MotherMentorDeceasedVisitUtils.setDateBounds(context, form,
+                    DBConstants.KEY.MOTHERMENTOR_DEATH_DATE, earliestDeathDate(), loadServiceDate());
             preparePregnancyAssessment(form, enrollment);
             updateFirstVisitAssessment(form);
             prepareChildAssessment(form, enrollment);
@@ -180,6 +183,8 @@ public class MotherMentorVisitTypeActionHelper extends BaseMotherMentorActionHel
             MotherMentorMotherChildRepository.State child = loadChildState();
             LocalDate assessment = childAssessmentDate(form);
             MotherMentorMotherChildUtils.prepare(form, child, assessment);
+            MotherMentorDeceasedVisitUtils.setDateBounds(context, form, DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI,
+                    earliestChildDeathDate(child.getChildDob(), child.getChildBaseEntityId(), assessment), assessment);
             MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
             JSONObject cessation = MotherMentorMotherChildUtils.field(form,
                     DBConstants.KEY.MAMA_TAREHE_ACHA_KUNYONYESHA);
@@ -277,6 +282,7 @@ public class MotherMentorVisitTypeActionHelper extends BaseMotherMentorActionHel
                 setValue(DBConstants.KEY.MAMA_NOT_FOUND_REASON, "");
             }
             String reason = getValue(DBConstants.KEY.MAMA_NOT_FOUND_REASON);
+            if (!"deceased".equals(reason)) setValue(DBConstants.KEY.MOTHERMENTOR_DEATH_DATE, "");
             if (!"other".equals(reason)) setValue(DBConstants.KEY.MAMA_SABABU_NYINGINE_TEXT, "");
             if ("moved_area".equals(reason)) {
                 setValue(DBConstants.KEY.MAMA_KITUO_KIPYA,
@@ -358,11 +364,28 @@ public class MotherMentorVisitTypeActionHelper extends BaseMotherMentorActionHel
         if (field != null) field.put(JsonFormConstants.VALUE, value);
     }
 
+    LocalDate earliestDeathDate() {
+        return member == null ? null : MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                member.getBaseEntityId(), member.getDob(), null, loadServiceDate());
+    }
+
+    LocalDate earliestChildDeathDate(LocalDate childDob, String childId, LocalDate day) {
+        LocalDate motherEnrollment = member == null ? null : MotherMentorDeceasedVisitUtils
+                .earliestDeathDate(member.getBaseEntityId(), null, null, day);
+        LocalDate childEnrollment = MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                childId, childDob == null ? null : childDob.toString(),
+                org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType.CHILD_EID, day);
+        return MotherMentorDeceasedVisitUtils.laterDate(motherEnrollment, childEnrollment);
+    }
+
     @Override
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
         if (payload == null) return BaseMotherMentorVisitAction.Status.PENDING;
         Map<String, String> values = MotherMentorMotherVisitUtils.formValues(payload);
-        return completed(MotherMentorMotherVisitUtils.isEntryComplete(values)
+        boolean deathComplete = !"deceased".equals(values.get(DBConstants.KEY.MAMA_NOT_FOUND_REASON))
+                || MotherMentorDeceasedVisitUtils.validDeathDate(
+                        values.get(DBConstants.KEY.MOTHERMENTOR_DEATH_DATE), earliestDeathDate(), loadServiceDate());
+        return completed(deathComplete && MotherMentorMotherVisitUtils.isEntryComplete(values)
                 && MotherMentorMotherPregnancyUtils.isComplete(values, loadServiceDate())
                 && (MotherMentorMotherVisitUtils.hasFirstVisitAssessment(values)
                         || MotherMentorDeliveryChildren.hasSections(values)

@@ -179,10 +179,12 @@ public class PartnerFollowUpVisitInteractor extends BaseMotherMentorServiceVisit
             try {
                 add(STATUS, R.string.mothermentor_follow_up_status_section,
                         "mothermentor_partner_follow_up_status",
-                        new MotherMentorPartnerFollowUpStatusActionHelper(this::clearHiddenActions), false);
+                        new MotherMentorPartnerFollowUpStatusActionHelper(this::clearHiddenActions,
+                                memberObject, org.joda.time.LocalDate.fromDateFields(serviceDate)), false);
                 add(ARRIVAL, R.string.mothermentor_partner_attendance_section,
                         "mothermentor_partner_arrival",
-                        new MotherMentorPartnerArrivalActionHelper(this::clearHiddenActions), false);
+                        new MotherMentorPartnerArrivalActionHelper(this::clearHiddenActions,
+                                memberObject, org.joda.time.LocalDate.fromDateFields(serviceDate)), false);
                 add(REFERRAL, R.string.mothermentor_partner_referral_section,
                         "mothermentor_partner_testing_referral",
                         new MotherMentorPartnerReferralActionHelper(), false);

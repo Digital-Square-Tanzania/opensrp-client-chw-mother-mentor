@@ -12,6 +12,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepo
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildFeeding;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherBirthTest;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherPregnancyUtils;
@@ -98,6 +99,8 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         MotherMentorMotherChildUtils.put(form, MAMA_CHILD_PATH, "true");
         MotherMentorAwaitedResults.append(context, form, child.getPendingMotherTests(), answers, assessment);
         MotherMentorMotherChildUtils.prepare(form, child, assessment);
+        MotherMentorDeceasedVisitUtils.setDateBounds(context, form, MAMA_TAREHE_MTOTO_ALIFARIKI,
+                earliestDeathDate(form, assessment), assessment);
         MotherMentorChildFeeding.prepare(form, assessment);
         MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);
@@ -158,11 +161,21 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         return payload == null ? null : payload.toString();
     }
 
+    private LocalDate earliestDeathDate(JSONObject form, LocalDate assessment) {
+        String link = MotherMentorMotherChildUtils.values(form).get(MotherMentorDeliveryChildren.LINK);
+        if (link == null || link.isEmpty()) link = child.getChildBaseEntityId();
+        return entryHelper.earliestChildDeathDate(child.getChildDob(), link, assessment);
+    }
+
     @Override
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
         if (payload == null || child == null) return BaseMotherMentorVisitAction.Status.PENDING;
         Map<String, String> values = MotherMentorMotherChildUtils.values(payload);
-        return completed(MotherMentorDeliveryChildren.validSex(values.get(MotherMentorDeliveryChildren.SEX))
+        LocalDate assessment = entryHelper.childAssessmentDate(payload);
+        boolean deathComplete = !"deceased".equals(values.get(MAMA_CHILD_STATUS))
+                || MotherMentorDeceasedVisitUtils.validDeathDate(values.get(MAMA_TAREHE_MTOTO_ALIFARIKI),
+                        earliestDeathDate(payload, assessment), assessment);
+        return completed(deathComplete && MotherMentorDeliveryChildren.validSex(values.get(MotherMentorDeliveryChildren.SEX))
                 && MotherMentorMotherChildUtils.applies(values)
                 && MotherMentorChildFeeding.isComplete(payload)
                 && entryHelper.isChildAssessmentComplete(payload, values, child)

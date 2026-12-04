@@ -363,6 +363,7 @@ public final class MotherMentorChildEidRepository {
         String status = value(answers, DBConstants.KEY.FOLLOW_UP_STATUS);
         if ("not_found".equals(status)) {
             switch (value(answers, DBConstants.KEY.MTOTO_NOT_FOUND_REASON)) {
+                case "deceased": state.close(MotherMentorChildEidExit.E5, day, answers); break;
                 case "moved_area": state.close(MotherMentorChildEidExit.E6, day, answers); break;
                 case "moved_facility": state.close(MotherMentorChildEidExit.E7, day, answers); break;
                 case "other":

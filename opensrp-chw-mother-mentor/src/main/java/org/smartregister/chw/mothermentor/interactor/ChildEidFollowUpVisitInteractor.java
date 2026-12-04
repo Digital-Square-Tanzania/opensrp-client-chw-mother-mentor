@@ -142,6 +142,12 @@ public class ChildEidFollowUpVisitInteractor extends LegacyChildEidFollowUpVisit
                 .visitDetailsRepository().getVisits(visit.getVisitId()));
     }
 
+    @Override
+    protected BaseMotherMentorVisitAction.MotherMentorVisitActionHelper createStatusActionHelper(
+            Runnable changed) {
+        return new MotherMentorChildEidFollowUpStatusActionHelper(memberObject, serviceDate, changed);
+    }
+
     protected boolean useLegacyWorkflow() {
         return legacyVisit;
     }

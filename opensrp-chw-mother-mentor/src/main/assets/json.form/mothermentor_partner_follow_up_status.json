@@ -195,6 +195,28 @@
         }
       },
       {
+        "key": "mothermentor_death_date",
+        "type": "date_picker",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "mothermentor_death_date",
+        "hint": "Date of death",
+        "max_date": "today",
+        "expanded": false,
+        "display_format": "dd/MM/yyyy",
+        "v_required": {
+          "value": true,
+          "err": "Enter the date of death"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_partner_follow_up_workflow.yml"
+            }
+          }
+        }
+      },
+      {
         "key": "follow_up_moved_area",
         "type": "edit_text",
         "openmrs_entity_parent": "",

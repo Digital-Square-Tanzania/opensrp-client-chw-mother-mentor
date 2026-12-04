@@ -47,3 +47,10 @@ priority: 1
 condition: "step1_attendance_type == 'new' && step1_art_initiated_before_visit != 'true' && step1_new_pmtct_art_initiation == 'yes'"
 actions:
   - "isRelevant = true"
+---
+name: step1_mothermentor_death_date
+description: Show the required date when the client is recorded as deceased
+priority: 1
+condition: "step1_attendance_type == 'repeat' && step1_follow_up_status == 'not_found' && step1_mama_not_found_reason == 'deceased'"
+actions:
+  - "isRelevant = true"

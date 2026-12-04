@@ -1,15 +1,23 @@
 package org.smartregister.chw.mothermentor.actionhelper;
 
 import org.apache.commons.lang3.StringUtils;
+import org.joda.time.LocalDate;
+import org.smartregister.chw.mothermentor.domain.MemberObject;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitUtils;
 
-public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMentorActionHelper {
+public class MotherMentorPartnerFollowUpStatusActionHelper extends MotherMentorDeathDateActionHelper {
     private final Runnable onStatusChanged;
 
     public MotherMentorPartnerFollowUpStatusActionHelper(Runnable onStatusChanged) {
+        this(onStatusChanged, null, null);
+    }
+
+    public MotherMentorPartnerFollowUpStatusActionHelper(Runnable onStatusChanged, MemberObject member, LocalDate visitDay) {
+        super(member, visitDay, MotherMentorFollowUpType.PARTNER);
         this.onStatusChanged = onStatusChanged;
     }
 
@@ -41,6 +49,7 @@ public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMen
                     && ("yes".equals(referral) || "no".equals(referral))));
         }
         return completed("not_found".equals(status)
+                && completeDeathDate(getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON))
                 && MotherMentorPartnerFollowUpVisitUtils.isCurrentNotFoundComplete(
                         getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON),
                         getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER),
@@ -52,6 +61,7 @@ public class MotherMentorPartnerFollowUpStatusActionHelper extends BaseMotherMen
     public String postProcess(String source) {
         String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
                 ? getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON) : null;
+        if (!"deceased".equals(reason)) source = clearField(source, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE);
         if (!MotherMentorPartnerClosure.MOVED.equals(reason)) {
             source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
         }

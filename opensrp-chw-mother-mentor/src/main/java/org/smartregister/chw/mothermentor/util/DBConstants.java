@@ -27,6 +27,7 @@ public final class DBConstants {
         public static final String FAMILY_BASE_ENTITY_ID = "family_base_entity_id";
         public static final String DOB = "dob";
         public static final String DOD = "dod";
+        public static final String MOTHERMENTOR_DEATH_DATE = "mothermentor_death_date";
         public static final String DATE_DIED = "date_died";
         public static final String REMOVE_REASON = "remove_reason";
         public static final String UNIQUE_ID = "unique_id";

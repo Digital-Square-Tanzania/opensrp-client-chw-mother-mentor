@@ -6,6 +6,12 @@ Android version code.
 
 ## Unreleased
 
+### Added
+
+- Require and retain the date of death in Mama Kadi, Mama IIT, Mtoto EID and
+  Mwenzi visits. Validate the date against birth, enrolment, and the visit day.
+  [CHW #1278](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1278)
+
 ## 1.0.0-SNAPSHOT — 2026-12-04
 
 ### Changed
