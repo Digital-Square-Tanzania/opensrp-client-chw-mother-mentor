@@ -6,6 +6,8 @@ Android version code.
 
 ## Unreleased
 
+- Resolve the current Mother Mentor enrollment for All Clients by client ID, including when the client has another module's enrollment. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+
 ## 0.1.75-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
 
 ### Changed

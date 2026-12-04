@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
+import org.smartregister.chw.mothermentor.dao.MotherMentorAllClientsDao.Enrollment;
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
@@ -60,7 +61,9 @@ public class MotherMentorPartnerFollowUpDaoTest {
                 MWENZI_COUNTER_AMESAFIRI, MWENZI_COUNTER_NYINGINE, MWENZI_COUNTER_HAJAPATIKANA);
         create(Constants.TABLES.MOTHERMENTOR_ENROLLMENT,
                 BASE_ENTITY_ID, PREGNANCY_STATUS, MOTHER_PREGNANCY_EPISODE_ID,
-                IS_CLOSED, LAST_INTERACTED_WITH);
+                IS_CLOSED, LAST_INTERACTED_WITH, STATUS, SCREENING_STATUS);
+        create(Constants.TABLES.MOTHERMENTOR_ENROLL_IIT, BASE_ENTITY_ID, IS_CLOSED);
+        create(Constants.TABLES.MOTHERMENTOR_ENROLL_CHILD_EID, BASE_ENTITY_ID, IS_CLOSED);
         create(VisitRepository.VISIT_TABLE, VISIT_ID, BASE_ENTITY_ID, FORM_SUBMISSION_ID,
                 PROCESSED, VISIT_TYPE, VISIT_DATE, VISIT_JSON);
         create(Constants.TABLES.MOTHERMENTOR_FOLLOWUP_VISIT,
@@ -100,6 +103,61 @@ public class MotherMentorPartnerFollowUpDaoTest {
         ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", previous);
         data.close();
         TimeZone.setDefault(previousZone);
+    }
+
+    @Test
+    public void allClientsResolvesEachApplicableEnrollmentByClientId() {
+        insert(Constants.TABLES.MOTHERMENTOR_ENROLL_IIT, map(BASE_ENTITY_ID, "iit", IS_CLOSED, "0"));
+        insert(Constants.TABLES.MOTHERMENTOR_ENROLL_CHILD_EID,
+                map(BASE_ENTITY_ID, "eid", IS_CLOSED, "0"));
+        assertEquals(Enrollment.MOTHER, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+        assertEquals(Enrollment.MOTHER_IIT, MotherMentorAllClientsDao.findApplicableEnrollment("iit"));
+        assertEquals(Enrollment.PARTNER, MotherMentorAllClientsDao.findApplicableEnrollment("partner"));
+        assertEquals(Enrollment.CHILD_EID, MotherMentorAllClientsDao.findApplicableEnrollment("eid"));
+        assertEquals(Enrollment.NONE, MotherMentorAllClientsDao.findApplicableEnrollment("other-module"));
+        assertEquals(Enrollment.NONE, MotherMentorAllClientsDao.findApplicableEnrollment(""));
+    }
+
+    @Test
+    public void allClientsSkipsIneligibleAndClosedRecordsAndUsesRemainingApplicableEnrollment() {
+        insert(Constants.TABLES.MOTHERMENTOR_ENROLL_IIT, map(BASE_ENTITY_ID, "mother", IS_CLOSED, "0"));
+        insert(Constants.TABLES.MOTHERMENTOR_ENROLL_CHILD_EID,
+                map(BASE_ENTITY_ID, "mother", IS_CLOSED, "0"));
+        assertEquals(Enrollment.MOTHER, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+
+        data.execSQL("UPDATE ec_mothermentor_enrollment SET screening_status = '-' WHERE base_entity_id = 'mother'");
+        assertEquals(Enrollment.MOTHER_IIT, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+        data.execSQL("UPDATE ec_mothermentor_enroll_it SET is_closed = 1 WHERE base_entity_id = 'mother'");
+        assertEquals(Enrollment.CHILD_EID, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+
+        data.execSQL("UPDATE ec_mothermentor_enroll_child_eid SET is_closed = 1 WHERE base_entity_id = 'mother'");
+        assertEquals(Enrollment.NONE, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+        data.execSQL("UPDATE ec_mothermentor_enroll_child_eid SET is_closed = 0 WHERE base_entity_id = 'mother'");
+        insert("ec_family_member", map(BASE_ENTITY_ID, "mother", DOD, "2026-10-28"));
+        assertEquals(Enrollment.NONE, MotherMentorAllClientsDao.findApplicableEnrollment("mother"));
+    }
+
+    @Test
+    public void allClientsUsesPartnerExpiryWhenFinalizedVisitArrivesBeforeEnrollmentProjection() throws Exception {
+        Map<String, String> completion = completed();
+        completion.put(PARTNER_FOLLOW_UP_SCHEMA, "3");
+        stageVisit("completion", "28-10-2026", true, completion);
+        assertEquals(Enrollment.PARTNER, classify("partner", "2026-10-27 23:59:59"));
+        assertEquals(Enrollment.NONE, classify("partner", "2026-10-28 00:00:00"));
+    }
+
+    @Test
+    public void allClientsKeepsLegacyEffectiveCompletionUntilEndOfServiceDay() throws Exception {
+        stageVisit("completion", "28-10-2026", true, completed());
+        assertEquals(Enrollment.PARTNER, classify("partner", "2026-10-28 23:59:59"));
+        assertEquals(Enrollment.NONE, classify("partner", "2026-10-29 00:00:00"));
+    }
+
+    private Enrollment classify(String baseEntityId, String now) throws Exception {
+        try (Cursor cursor = data.rawQuery(MotherMentorAllClientsDao.applicableEnrollmentQuery(date(now)),
+                new String[]{baseEntityId})) {
+            return cursor.moveToFirst() ? Enrollment.valueOf(cursor.getString(0)) : Enrollment.NONE;
+        }
     }
 
     @Test
@@ -410,6 +468,12 @@ public class MotherMentorPartnerFollowUpDaoTest {
 
     private void addVisit(String id, String serviceDate, boolean processed, Map<String, String> values)
             throws Exception {
+        stageVisit(id, serviceDate, processed, values);
+        MotherMentorPartnerClosureRepository.rebuild(cipher, "partner");
+    }
+
+    private void stageVisit(String id, String serviceDate, boolean processed, Map<String, String> values)
+            throws Exception {
         values.put(MOTHERMENTOR_VISIT_DATE, serviceDate);
         JSONArray obs = new JSONArray();
         for (Map.Entry<String, String> value : values.entrySet()) {
@@ -425,7 +489,6 @@ public class MotherMentorPartnerFollowUpDaoTest {
         projection.put(BASE_ENTITY_ID, id + "-form");
         projection.put(ENTITY_ID, "partner");
         insert(Constants.TABLES.MOTHERMENTOR_FOLLOWUP_VISIT, projection);
-        MotherMentorPartnerClosureRepository.rebuild(cipher, "partner");
     }
 
     private void create(String table, String... columns) {
