@@ -123,7 +123,9 @@ public class MotherMentorIitVisitInteractor extends BaseMotherMentorFollowUpVisi
             Event previous = JsonFormUtils.gson.fromJson(StringUtils.defaultIfBlank(
                     editedVisit.getJson(), editedVisit.getPreProcessedJson()), Event.class);
             if (previous == null) return;
-            if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
+            long occurredAt = MotherMentorIitRepository.occurrenceTime(editedVisit);
+            if (occurredAt > 0) event.setEventDate(new Date(occurredAt));
+            else if (previous.getEventDate() != null) event.setEventDate(previous.getEventDate());
             if (StringUtils.isBlank(event.getEventId())) event.setEventId(previous.getEventId());
             if (event.getVersion() <= previous.getVersion()) {
                 event.setVersion(previous.getVersion() + 1);

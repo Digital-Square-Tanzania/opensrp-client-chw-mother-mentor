@@ -186,6 +186,12 @@ public final class MotherMentorPartnerFollowUpVisitUtils {
                 || ("other".equals(reason) && answered(other));
     }
 
+    public static boolean isCurrentNotFoundComplete(String reason, String other, String area, String facility) {
+        if (MotherMentorPartnerClosure.MOVED.equals(reason)) return MotherMentorFollowUpArea.isValid(area);
+        if (MotherMentorPartnerClosure.TRANSFERRED_FACILITY.equals(reason)) return answered(facility);
+        return isNotFoundComplete(reason, other);
+    }
+
     private static boolean educationComplete(Map<String, String> values) {
         String provided = values.get(DBConstants.KEY.PARTNER_EDUCATION_PROVIDED);
         if ("no".equals(provided)) return true;

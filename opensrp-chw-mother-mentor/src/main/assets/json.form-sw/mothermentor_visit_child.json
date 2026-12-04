@@ -277,6 +277,143 @@
         }
       },
       {
+        "key": "mama_child_under_six_months",
+        "type": "hidden",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "ui_only",
+        "openmrs_entity_id": "mama_child_under_six_months",
+        "value": "false"
+      },
+      {
+        "key": "mama_child_feeding_type",
+        "type": "native_radio",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "mama_child_feeding_type",
+        "label": "Ananyonyeshwa maziwa ya mama pekee au mbadala mwingine?",
+        "options": [
+          {
+            "key": "breast_milk_only",
+            "text": "Maziwa ya mama pekee",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "breast_milk_only",
+            "openmrs_entity_parent": ""
+          },
+          {
+            "key": "other_feeds",
+            "text": "Mbadala mwingine",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "other_feeds",
+            "openmrs_entity_parent": ""
+          }
+        ],
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali jaza sehemu hii"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        }
+      },
+      {
+        "key": "other_food_child_feeds",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "other_food_child_feeds",
+        "type": "check_box",
+        "label": "Aina za vyakula au vinywaji vingine anavyopewa mtoto",
+        "combine_checkbox_option_values": "true",
+        "options": [
+          {
+            "key": "chk_infant_formula",
+            "text": "Maziwa ya unga / kopo",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_infant_formula"
+          },
+          {
+            "key": "chk_plain_water",
+            "text": "Maji",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_plain_water"
+          },
+          {
+            "key": "chk_juice",
+            "text": "Juisi",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_juice"
+          },
+          {
+            "key": "chk_clear_broth_soup",
+            "text": "Supu",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_clear_broth_soup"
+          },
+          {
+            "key": "chk_milk_from_animals",
+            "text": "Maziwa ya mnyama (ng'ombe, mbuzi n.k.)",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_milk_from_animals"
+          },
+          {
+            "key": "chk_soft_food",
+            "text": "Chakula laini",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_soft_food"
+          },
+          {
+            "key": "chk_porridge",
+            "text": "Uji",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_porridge"
+          },
+          {
+            "key": "chk_something_else",
+            "text": "Kitu kingine",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_something_else"
+          }
+        ],
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali chagua angalau moja"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        }
+      },
+      {
+        "key": "other_food_child_feeds_specify",
+        "type": "edit_text",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "other_food_child_feeds_specify",
+        "hint": "Taja",
+        "v_required": {
+          "value": true,
+          "err": "Tafadhali jaza sehemu hii"
+        },
+        "v_max_length": {
+          "value": "100",
+          "is_fixed_size": "true",
+          "err": "Upeo ni herufi 100"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        }
+      },
+      {
         "key": "mama_tarehe_acha_kunyonyesha",
         "type": "date_picker",
         "openmrs_entity_parent": "",

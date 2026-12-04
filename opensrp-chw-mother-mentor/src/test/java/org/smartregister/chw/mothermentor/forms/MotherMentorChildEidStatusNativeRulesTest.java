@@ -95,7 +95,7 @@ public class MotherMentorChildEidStatusNativeRulesTest {
                 for (String reason : new String[] {"", "moved_area", "moved_facility", "other"}) {
                     set(form, MTOTO_NOT_FOUND_REASON, reason);
                     for (String[] branch : new String[][] {
-                            {MTOTO_MOVED_AREA_FACILITY, "moved_area"},
+                            {FOLLOW_UP_MOVED_AREA, "moved_area"},
                             {MTOTO_NEW_FACILITY, "moved_facility"},
                             {MTOTO_NOT_FOUND_REASON_OTHER, "other"}}) {
                         Facts facts = nativeFacts(activity, field(form, branch[0]));
@@ -118,8 +118,8 @@ public class MotherMentorChildEidStatusNativeRulesTest {
             assertOptions(form, MTOTO_NOT_FOUND_REASON, "moved_area", "moved_facility", "other");
             assertEquals("3", field(form, CHILD_EID_FOLLOW_UP_SCHEMA).getString("value"));
             assertEquals("ui_only", field(form, CHILD_DOB).getString("openmrs_entity"));
-            assertEquals("ui_only", field(form, MTOTO_MOVED_AREA_FACILITY).getString("openmrs_entity"));
-            assertFalse(field(form, MTOTO_MOVED_AREA_FACILITY).has("v_required"));
+            assertEquals("concept", field(form, FOLLOW_UP_MOVED_AREA).getString("openmrs_entity"));
+            assertTrue(field(form, FOLLOW_UP_MOVED_AREA).getJSONObject("v_required").getBoolean("value"));
             assertTrue(field(form, MTOTO_NEW_FACILITY).getJSONObject("v_required").getBoolean("value"));
             assertTrue(field(form, MAMA_TAREHE_MTOTO_ALIFARIKI).getJSONObject("v_required").getBoolean("value"));
             assertTrue(field(form, MTOTO_NOT_FOUND_REASON_OTHER).getJSONObject("v_required").getBoolean("value"));
@@ -129,12 +129,13 @@ public class MotherMentorChildEidStatusNativeRulesTest {
     }
 
     @Test
-    public void nativeEventSerializationKeepsTheCanonicalFacilityAndNoUiOnlyCopies() throws Exception {
+    public void nativeEventSerializationKeepsMovedAreaSeparateFromTheFacility() throws Exception {
         for (String language : LANGUAGES) {
             JSONObject form = form(language, "mothermentor_child_eid_follow_up_status");
             set(form, FOLLOW_UP_STATUS, "not_found");
             set(form, MTOTO_NOT_FOUND_REASON, "moved_area");
-            set(form, MTOTO_MOVED_AREA_FACILITY, "Test facility");
+            set(form, FOLLOW_UP_MOVED_AREA, "Test ward");
+            set(form, MTOTO_NEW_FACILITY, "Stale facility");
             set(form, CHILD_DOB, "2026-01-20");
             org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils
                     .clearInactiveAnswers(form);
@@ -148,7 +149,8 @@ public class MotherMentorChildEidStatusNativeRulesTest {
                     .observationValues(new JSONObject(new com.google.gson.Gson().toJson(event)).getJSONArray("obs"));
             assertEquals("3", values.get(CHILD_EID_FOLLOW_UP_SCHEMA));
             assertEquals("not_found", values.get(FOLLOW_UP_STATUS));
-            assertEquals("Test facility", values.get(MTOTO_NEW_FACILITY));
+            assertEquals("Test ward", values.get(FOLLOW_UP_MOVED_AREA));
+            assertFalse(values.containsKey(MTOTO_NEW_FACILITY));
             for (String key : new String[] {CHILD_DOB, MTOTO_MOVED_AREA_FACILITY, MTOTO_ALIVE_NOTE}) {
                 assertFalse(key, values.containsKey(key));
             }

@@ -7,6 +7,7 @@ import android.database.Cursor;
 import net.zetetic.database.sqlcipher.SQLiteDatabase;
 import org.apache.commons.lang3.StringUtils;
 import org.joda.time.DateTime;
+import org.joda.time.DateTimeZone;
 import org.joda.time.LocalDate;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -222,9 +223,10 @@ public final class MotherMentorIitRepository {
             if (state.isClosed()) break;
             if (!"2".equals(value(evidence.values, IIT_FOLLOW_UP_SCHEMA))) continue;
             Outcome outcome = outcome(state, evidence.values, evidence.date);
-            String facility = outcome == Outcome.MOVED_AREA || outcome == Outcome.MOVED_FACILITY
+            String area = outcome == Outcome.MOVED_AREA ? value(evidence.values, FOLLOW_UP_MOVED_AREA) : "";
+            String facility = outcome == Outcome.MOVED_FACILITY || (outcome == Outcome.MOVED_AREA && area.isEmpty())
                     ? value(evidence.values, IIT_KITUO_KIPYA) : "";
-            state = state.advance(outcome, evidence.date, facility, evidence.time);
+            state = state.advance(outcome, evidence.date, facility, area, evidence.time);
             if (state.isClosed() && !evidence.cascadeEpisode.isEmpty()) {
                 state = state.withCascadeSourceEpisode(evidence.cascadeEpisode);
             }
@@ -341,10 +343,11 @@ public final class MotherMentorIitRepository {
                 try {
                     JSONObject event = new JSONObject(MotherMentorMotherCascadeRepository.text(rows, VISIT_JSON));
                     Map<String, String> values = MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs"));
-                    long time = timestamp(event.opt(EVENT_DATE_TIMESTAMP));
                     String visitEpisode = value(values, IIT_ENROLLMENT_ID);
                     long version = timestamp(event.opt(EVENT_VERSION));
                     LocalDate date = MotherMentorHeiSchedule.parseBirthDate(value(values, MOTHERMENTOR_VISIT_DATE));
+                    long time = occurrenceTime(event, date, timestamp(
+                            MotherMentorMotherCascadeRepository.text(rows, CREATED_AT)));
                     if (date == null && value(values, MOTHERMENTOR_VISIT_DATE).isEmpty() && time > 0) {
                         LocalDate sourceDate = MotherMentorHeiSchedule.parseBirthDate(
                                 event.optString(EVENT_DATE_TIMESTAMP));
@@ -372,6 +375,48 @@ public final class MotherMentorIitRepository {
         List<Evidence> visits = new ArrayList<>(bySource.values());
         visits.removeIf(visit -> !visit.valid);
         return visits;
+    }
+
+    public static long occurrenceTime(Visit visit) {
+        try {
+            JSONObject event = new JSONObject(StringUtils.defaultIfBlank(
+                    visit.getJson(), visit.getPreProcessedJson()));
+            Map<String, String> values =
+                    MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs"));
+            return occurrenceTime(event, MotherMentorHeiSchedule.parseBirthDate(
+                    value(values, MOTHERMENTOR_VISIT_DATE)),
+                    visit.getCreatedAt() == null ? 0 : visit.getCreatedAt().getTime());
+        } catch (JSONException invalid) {
+            return 0;
+        }
+    }
+
+    private static long occurrenceTime(JSONObject event, LocalDate clinicalDate, long createdAt) {
+        Object raw = event.opt(EVENT_DATE_TIMESTAMP);
+        long recorded = timestamp(raw);
+        if (recorded == 0 || clinicalDate == null || !(raw instanceof String)) return recorded;
+
+        DateTimeZone zone = DateTimeZone.getDefault();
+        try {
+            DateTimeZone encoded = DateTime.parse((String) raw).getZone();
+            if (!DateTimeZone.UTC.equals(encoded)) zone = encoded;
+        } catch (IllegalArgumentException ignored) {
+            return recorded;
+        }
+        int offset = zone.getOffset(recorded);
+        long corrected = recorded - offset;
+        if (offset == 0 || !clinicalDate.equals(new LocalDate(corrected, zone))) return recorded;
+
+        // Local Date serialization could shift a finalized visit by one zone offset.
+        // Confirm that shift against the original row or the first revision clock.
+        // A later revision's version can advance while the visit occurrence does not.
+        if (closeTo(recorded, createdAt)) return recorded;
+        if (closeTo(corrected, createdAt)) return corrected;
+        return closeTo(corrected, timestamp(event.opt(EVENT_VERSION))) ? corrected : recorded;
+    }
+
+    private static boolean closeTo(long time, long clock) {
+        return clock > 0 && Math.abs(time - clock) < 1000;
     }
 
     private static boolean belongs(Episode episode, String visitEpisode, long time) {

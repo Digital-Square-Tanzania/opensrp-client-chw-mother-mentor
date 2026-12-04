@@ -21,6 +21,7 @@ public interface Constants {
     interface EVENT_TYPE {
         String MOTHER_MENTOR_SCREENING = "MotherMentor Screening";
         String MOTHER_MENTOR_ENROLLMENT = "MotherMentor Enrollment";
+        String MOTHER_MENTOR_ENROLLMENT_FORM = "Mother Mentor Enrollment";
         String MOTHER_MENTOR_SERVICES = "MotherMentor Services";
         String MOTHER_MENTOR_FOLLOW_UP_VISIT = "MotherMentor Follow-up Visit";
         String VOID_EVENT = "Void Event";

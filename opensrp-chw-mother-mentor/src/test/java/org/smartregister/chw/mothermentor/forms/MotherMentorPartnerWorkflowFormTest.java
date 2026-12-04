@@ -78,6 +78,25 @@ public class MotherMentorPartnerWorkflowFormTest {
     }
 
     @Test
+    public void moveDestinationsAreExclusiveInBothPartnerFormsAndLocales() throws Exception {
+        for (String locale : locales()) {
+            for (String name : new String[] {"mothermentor_partner_follow_up_status", "mothermentor_partner_arrival"}) {
+                JSONObject form = form(locale, name);
+                JSONObject area = field(form, "follow_up_moved_area");
+                JSONObject facility = field(form, "partner_transferred_facility");
+                for (String status : new String[] {"found", "not_found"}) {
+                    for (String reason : new String[] {"moved", "transferred_facility", "other"}) {
+                        assertEquals("not_found".equals(status) && "moved".equals(reason),
+                                relevant(area, status, reason, "", ""));
+                        assertEquals("not_found".equals(status) && "transferred_facility".equals(reason),
+                                relevant(facility, status, reason, "", ""));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     public void tracingStartsWithRequiredStatusAndEndsWithOptionalBranchGatedComments()
             throws Exception {
         for (String locale : locales()) {

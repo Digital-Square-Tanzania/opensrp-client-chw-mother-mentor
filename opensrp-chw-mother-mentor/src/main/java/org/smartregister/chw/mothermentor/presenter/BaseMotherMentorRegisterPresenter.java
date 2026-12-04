@@ -51,6 +51,15 @@ public class BaseMotherMentorRegisterPresenter implements MotherMentorRegisterCo
     }
 
     @Override
+    public void onRegistrationRejected() {
+        MotherMentorRegisterContract.View view = getView();
+        if (view != null) {
+            view.hideProgressDialog();
+            view.displayToast(R.string.mothermentor_already_enrolled);
+        }
+    }
+
+    @Override
     public void registerViewConfigurations(List<String> list) {
 //        implement
     }

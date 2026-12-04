@@ -37,10 +37,9 @@ public class MotherMentorDaoTest extends MotherMentorDao {
         Mockito.verify(database)
                 .rawQuery(
                         Mockito.contains(
-                                "SELECT count(p.base_entity_id) count FROM"
-                                        + " ec_mothermentor_enrollment p WHERE p.base_entity_id ="
-                                        + " '12345' AND p.is_closed = 0"),
-                        Mockito.any());
+                                "FROM ec_mothermentor_enrollment WHERE base_entity_id = ?"),
+                        Mockito.eq(new String[] {"12345", "12345",
+                                "MotherMentor Enrollment", "Mother Mentor Enrollment", "unprocessed"}));
         Assert.assertFalse(registered);
     }
 

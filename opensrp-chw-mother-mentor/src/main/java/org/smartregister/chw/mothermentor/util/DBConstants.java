@@ -133,6 +133,7 @@ public final class DBConstants {
         public static final String FOLLOW_UP_OUTCOME = "follow_up_outcome";
         public static final String FOLLOW_UP_REASON = "follow_up_reason";
         public static final String FOLLOW_UP_STATUS = "follow_up_status";
+        public static final String FOLLOW_UP_MOVED_AREA = "follow_up_moved_area";
         public static final String PARTNER_ARRIVED_AT_FACILITY = "partner_arrived_at_facility";
         public static final String PARTNER_EXPECTED_FACILITY_VISIT_DATE =
                 "partner_expected_facility_visit_date";
@@ -197,6 +198,10 @@ public final class DBConstants {
         // Mama routine child assessment and serial HEI test observations (#1142).
         public static final String MAMA_CHILD_STATUS = "mama_child_status";
         public static final String MAMA_BREASTFEEDING_STATUS = "mama_breastfeeding_status";
+        public static final String MAMA_CHILD_UNDER_SIX_MONTHS = "mama_child_under_six_months";
+        public static final String MAMA_CHILD_FEEDING_TYPE = "mama_child_feeding_type";
+        public static final String OTHER_FOOD_CHILD_FEEDS = "other_food_child_feeds";
+        public static final String OTHER_FOOD_CHILD_FEEDS_SPECIFY = "other_food_child_feeds_specify";
         public static final String MAMA_TAREHE_ACHA_KUNYONYESHA = "mama_tarehe_acha_kunyonyesha";
         public static final String MAMA_TAREHE_MTOTO_ALIFARIKI = "mama_tarehe_mtoto_alifariki";
         public static final String MAMA_HEI_TEST_DONE = "mama_hei_test_done";
@@ -433,6 +438,7 @@ public final class DBConstants {
         public static final String PARTNER_FACILITY_AGREEMENT = "partner_facility_agreement";
         public static final String PARTNER_NOT_FOUND_REASON = "partner_not_found_reason";
         public static final String PARTNER_NOT_FOUND_REASON_OTHER = "partner_not_found_reason_other";
+        public static final String PARTNER_TRANSFERRED_FACILITY = "partner_transferred_facility";
         public static final String PARTNER_FOLLOW_UP_END = "partner_follow_up_end";
         public static final String MWENZI_STATUS = "mwenzi_status";
         public static final String MWENZI_TAREHE_YA_KUFUNGWA = "mwenzi_tarehe_ya_kufungwa";

@@ -277,6 +277,143 @@
         }
       },
       {
+        "key": "mama_child_under_six_months",
+        "type": "hidden",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "ui_only",
+        "openmrs_entity_id": "mama_child_under_six_months",
+        "value": "false"
+      },
+      {
+        "key": "mama_child_feeding_type",
+        "type": "native_radio",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "mama_child_feeding_type",
+        "label": "Is the baby given breast milk only, or other feeds?",
+        "options": [
+          {
+            "key": "breast_milk_only",
+            "text": "Breast milk only",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "breast_milk_only",
+            "openmrs_entity_parent": ""
+          },
+          {
+            "key": "other_feeds",
+            "text": "Other feeds",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "other_feeds",
+            "openmrs_entity_parent": ""
+          }
+        ],
+        "v_required": {
+          "value": true,
+          "err": "Please complete this field"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        }
+      },
+      {
+        "key": "other_food_child_feeds",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "other_food_child_feeds",
+        "type": "check_box",
+        "label": "Other feeds given",
+        "combine_checkbox_option_values": "true",
+        "options": [
+          {
+            "key": "chk_infant_formula",
+            "text": "Formula / tinned milk",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_infant_formula"
+          },
+          {
+            "key": "chk_plain_water",
+            "text": "Water",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_plain_water"
+          },
+          {
+            "key": "chk_juice",
+            "text": "Juice",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_juice"
+          },
+          {
+            "key": "chk_clear_broth_soup",
+            "text": "Soup",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_clear_broth_soup"
+          },
+          {
+            "key": "chk_milk_from_animals",
+            "text": "Animal milk (cow, goat, etc.)",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_milk_from_animals"
+          },
+          {
+            "key": "chk_soft_food",
+            "text": "Soft food",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_soft_food"
+          },
+          {
+            "key": "chk_porridge",
+            "text": "Porridge",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_porridge"
+          },
+          {
+            "key": "chk_something_else",
+            "text": "Other",
+            "openmrs_entity": "concept",
+            "openmrs_entity_id": "chk_something_else"
+          }
+        ],
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        },
+        "v_required": {
+          "value": true,
+          "err": "Please pick at least one"
+        }
+      },
+      {
+        "key": "other_food_child_feeds_specify",
+        "type": "edit_text",
+        "openmrs_entity_parent": "",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "other_food_child_feeds_specify",
+        "hint": "Specify",
+        "v_required": {
+          "value": true,
+          "err": "Please complete this field"
+        },
+        "v_max_length": {
+          "value": "100",
+          "is_fixed_size": "true",
+          "err": "Maximum 100 characters"
+        },
+        "relevance": {
+          "rules-engine": {
+            "ex-rules": {
+              "rules-file": "mothermentor_mother_child_relevance.yml"
+            }
+          }
+        }
+      },
+      {
         "key": "mama_tarehe_acha_kunyonyesha",
         "type": "date_picker",
         "openmrs_entity_parent": "",

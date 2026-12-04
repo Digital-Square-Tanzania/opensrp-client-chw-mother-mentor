@@ -9,6 +9,7 @@ import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitUtils;
 
 import timber.log.Timber;
@@ -70,9 +71,11 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
     public BaseMotherMentorVisitAction.Status evaluateStatusOnPayload() {
         String status = getValue(DBConstants.KEY.FOLLOW_UP_STATUS);
         if ("not_found".equals(status)) {
-            return completed(MotherMentorPartnerFollowUpVisitUtils.isNotFoundComplete(
+            return completed(MotherMentorPartnerFollowUpVisitUtils.isCurrentNotFoundComplete(
                     getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON),
-                    getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER)));
+                    getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER),
+                    getValue(DBConstants.KEY.FOLLOW_UP_MOVED_AREA),
+                    getValue(DBConstants.KEY.PARTNER_TRANSFERRED_FACILITY)));
         }
         String answer = getValue(DBConstants.KEY.PARTNER_ARRIVED_AT_FACILITY);
         return completed(
@@ -85,12 +88,20 @@ public class MotherMentorPartnerArrivalActionHelper extends BaseMotherMentorActi
     @Override
     public String postProcess(String source) {
         boolean found = "found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS));
+        String reason = "not_found".equals(getValue(DBConstants.KEY.FOLLOW_UP_STATUS))
+                ? getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON) : null;
+        if (!MotherMentorPartnerClosure.MOVED.equals(reason)) {
+            source = clearField(source, DBConstants.KEY.FOLLOW_UP_MOVED_AREA);
+        }
+        if (!MotherMentorPartnerClosure.TRANSFERRED_FACILITY.equals(reason)) {
+            source = clearField(source, DBConstants.KEY.PARTNER_TRANSFERRED_FACILITY);
+        }
         if (found) {
             source = clearField(source, DBConstants.KEY.PARTNER_NOT_FOUND_REASON);
         } else {
             source = clearField(source, DBConstants.KEY.PARTNER_ARRIVED_AT_FACILITY);
         }
-        if (found || !"other".equals(getValue(DBConstants.KEY.PARTNER_NOT_FOUND_REASON))) {
+        if (!"other".equals(reason)) {
             source = clearField(source, DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER);
         }
         return found && "yes".equals(getValue(DBConstants.KEY.PARTNER_ARRIVED_AT_FACILITY))

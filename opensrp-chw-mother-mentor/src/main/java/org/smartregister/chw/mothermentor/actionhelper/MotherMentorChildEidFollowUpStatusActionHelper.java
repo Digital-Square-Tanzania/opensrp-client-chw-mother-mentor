@@ -16,6 +16,7 @@ import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
 
@@ -106,13 +107,6 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
                 MotherMentorChildEidDirectEnrollment.addOptionalVisitNumber(this.context, form);
                 MotherMentorMotherChildUtils.put(form, DBConstants.KEY.HEI_NUMBER, savedHeiNumber);
             }
-            if ("moved_area".equals(JsonFormUtils.getValue(form, DBConstants.KEY.MTOTO_NOT_FOUND_REASON))) {
-                JSONObject optional = FormUtils.getFieldFromForm(form,
-                        DBConstants.KEY.MTOTO_MOVED_AREA_FACILITY);
-                if (optional != null) optional.put(JsonFormConstants.VALUE,
-                        JsonFormUtils.getValue(
-                                form, DBConstants.KEY.MTOTO_NEW_FACILITY));
-            }
             return form.toString();
         } catch (Exception e) {
             Timber.e(e, "Unable to prepare the Child EID status form");
@@ -139,6 +133,11 @@ public class MotherMentorChildEidFollowUpStatusActionHelper extends BaseMotherMe
         Map<String, String> values = MotherMentorChildEidStatusUtils.values(payload);
         if (!MotherMentorChildEidStatusUtils.isSchema3(values)) {
             return completed(StringUtils.isNotBlank(getValue(DBConstants.KEY.FOLLOW_UP_STATUS)));
+        }
+        if ("not_found".equals(values.get(DBConstants.KEY.FOLLOW_UP_STATUS))
+                && "moved_area".equals(values.get(DBConstants.KEY.MTOTO_NOT_FOUND_REASON))
+                && !MotherMentorFollowUpArea.isValid(values.get(DBConstants.KEY.FOLLOW_UP_MOVED_AREA))) {
+            return completed(false);
         }
         return completed(MotherMentorChildEidStatusUtils.isStatusComplete(
                 values, childDob(), assessmentDate()));

@@ -598,6 +598,31 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertFalse(MotherMentorMotherClosureRepository.getState(db, "mother", null).isClosed());
     }
 
+    @Test public void movedAreaReplaysFromTheConfirmedVisitWithoutBecomingAFacility() throws Exception {
+        enroll("eid-one", dob.plusMonths(1));
+        LocalDate day = dob.plusMonths(10);
+        Map<String, String> moved = fields(CHILD_EID_FOLLOW_UP_SCHEMA, "3", FOLLOW_UP_STATUS,
+                "not_found", MTOTO_NOT_FOUND_REASON, "moved_area", FOLLOW_UP_MOVED_AREA, "Test ward");
+        MotherMentorChildEidExit preview =
+                MotherMentorChildEidRepository.previewExit(db, "child", null, moved, day);
+        assertEquals(MotherMentorChildEidExit.E6, preview);
+        assertTrue(preview.needsConfirmation());
+        assertFalse(state().isClosed());
+        visit("move", "move", "child", moved, day, 1, true, false, 9);
+        MotherMentorChildEidRepository.rebuild(db, "child");
+        assertEquals("Test ward", state().getMovedArea());
+        assertEquals("", state().getExitFacility());
+
+        data.execSQL("DELETE FROM visits");
+        visit("legacy", "legacy", "child", fields(CHILD_EID_FOLLOW_UP_SCHEMA, "3",
+                FOLLOW_UP_STATUS, "not_found", MTOTO_NOT_FOUND_REASON, "moved_area",
+                MTOTO_NEW_FACILITY, "Old facility"), day, 1, true, false, 9);
+        MotherMentorChildEidRepository.rebuild(db, "child");
+        assertEquals(MotherMentorChildEidExit.E6, state().getVisitExit());
+        assertEquals("", state().getMovedArea());
+        assertEquals("Old facility", state().getExitFacility());
+    }
+
     @Test public void closurePreviewDoesNotSaveAndTransferUsesTheSameFacilityForBothCards() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);

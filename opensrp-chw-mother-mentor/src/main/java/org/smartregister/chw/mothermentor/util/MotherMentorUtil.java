@@ -28,12 +28,15 @@ import org.opensrp.api.constants.Gender;
 import org.smartregister.chw.mothermentor.R;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.contract.BaseMotherMentorCallDialogContract;
+import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.clientandeventmodel.Event;
 import org.smartregister.repository.AllSharedPreferences;
 import org.smartregister.repository.BaseRepository;
 import org.smartregister.sync.ClientProcessorForJava;
 import org.smartregister.sync.helper.ECSyncHelper;
 import org.smartregister.util.PermissionUtils;
+
+import net.zetetic.database.sqlcipher.SQLiteDatabase;
 
 import java.util.Date;
 
@@ -46,10 +49,39 @@ public class MotherMentorUtil {
             MotherMentorJsonFormUtils.tagEvent(allSharedPreferences, baseEvent);
             JSONObject eventJson = new JSONObject(MotherMentorJsonFormUtils.gson.toJson(baseEvent));
 
-            getSyncHelper().addEvent(baseEvent.getBaseEntityId(), eventJson, BaseRepository.TYPE_Unprocessed);
-            startClientProcessing();
+            String eventType = baseEvent.getEventType();
+            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(eventType)
+                    || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(eventType)
+                    || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_IIT.equals(eventType)) {
+                // The processor can mark an event processed before its card is projected.
+                // Use its monitor so a second save cannot check eligibility in that interval.
+                synchronized (getClientProcessorForJava()) {
+                    addEnrollmentEvent(baseEvent, eventJson);
+                    startClientProcessing();
+                }
+            } else {
+                getSyncHelper().addEvent(baseEvent.getBaseEntityId(), eventJson, BaseRepository.TYPE_Unprocessed);
+                startClientProcessing();
+            }
         }
     }
+
+    private static void addEnrollmentEvent(Event event, JSONObject eventJson)
+            throws DuplicateEnrollmentException {
+        SQLiteDatabase db = MotherMentorLibrary.getInstance().getRepository().getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (MotherMentorDao.hasOpenEnrollment(db, event.getBaseEntityId(), event.getEventType())) {
+                throw new DuplicateEnrollmentException();
+            }
+            getSyncHelper().addEvent(event.getBaseEntityId(), eventJson, BaseRepository.TYPE_Unprocessed);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public static final class DuplicateEnrollmentException extends Exception {}
 
     public static void startClientProcessing() {
         try {

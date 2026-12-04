@@ -874,6 +874,7 @@ public final class MotherMentorChildEidRepository {
         private LocalDate exitDate;
         private long exitTime;
         private String facility;
+        private String movedArea = "";
         private String deathDate;
         private List<Visit> visits = Collections.emptyList();
 
@@ -907,6 +908,7 @@ public final class MotherMentorChildEidRepository {
         public String getExitFacility() {
             return exit == null ? value(enrollment, DBConstants.KEY.MTOTO_KITUO_KIPYA) : StringUtils.defaultString(facility);
         }
+        public String getMovedArea() { return movedArea; }
         public boolean isClosed() {
             return exit != null || ("1".equals(value(enrollment, DBConstants.KEY.IS_CLOSED))
                     && !MotherMentorChildEidExit.CHILD_VISIT.equals(value(enrollment, DBConstants.KEY.MTOTO_EXIT_SOURCE)));
@@ -924,7 +926,9 @@ public final class MotherMentorChildEidRepository {
         private void close(MotherMentorChildEidExit outcome, LocalDate date, Map<String, String> values) {
             exit = outcome;
             exitDate = date;
-            facility = outcome == MotherMentorChildEidExit.E6 || outcome == MotherMentorChildEidExit.E7
+            movedArea = outcome == MotherMentorChildEidExit.E6 ? value(values, DBConstants.KEY.FOLLOW_UP_MOVED_AREA) : "";
+            facility = outcome == MotherMentorChildEidExit.E7
+                    || (outcome == MotherMentorChildEidExit.E6 && movedArea.isEmpty())
                     ? value(values, DBConstants.KEY.MTOTO_NEW_FACILITY) : "";
             deathDate = outcome == MotherMentorChildEidExit.E5
                     ? value(values, DBConstants.KEY.MAMA_TAREHE_MTOTO_ALIFARIKI) : "";

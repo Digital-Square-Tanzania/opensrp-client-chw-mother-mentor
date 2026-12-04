@@ -112,12 +112,25 @@
         }
       },
       {
-        "key": "iit_moved_area_facility",
+        "key": "follow_up_moved_area",
         "type": "edit_text",
         "openmrs_entity_parent": "",
-        "openmrs_entity": "ui_only",
-        "openmrs_entity_id": "iit_moved_area_facility",
-        "hint": "Facility transferring to (optional)",
+        "openmrs_entity": "concept",
+        "openmrs_entity_id": "follow_up_moved_area",
+        "hint": "Area moved to (specify)",
+        "v_required": {
+          "value": true,
+          "err": "Enter the area moved to"
+        },
+        "v_max_length": {
+          "value": "100",
+          "is_fixed_size": true,
+          "err": "Maximum 100 characters"
+        },
+        "v_regex": {
+          "value": "(?s).*\\S.*",
+          "err": "Enter the area moved to"
+        },
         "relevance": {
           "rules-engine": {
             "ex-rules": {
@@ -132,7 +145,7 @@
         "openmrs_entity_parent": "",
         "openmrs_entity": "concept",
         "openmrs_entity_id": "iit_kituo_kipya",
-        "hint": "Name of the new facility",
+        "hint": "Facility transferred to",
         "v_required": {
           "value": true,
           "err": "Enter the name of the new facility"

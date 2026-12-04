@@ -27,6 +27,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitU
 import org.smartregister.commonregistry.CommonPersonObject;
 import org.smartregister.commonregistry.CommonRepository;
 import org.smartregister.dao.AbstractDao;
+import org.smartregister.repository.BaseRepository;
 import org.smartregister.util.Utils;
 
 import timber.log.Timber;
@@ -1224,31 +1225,32 @@ public class MotherMentorDao extends AbstractDao {
     }
 
     public static boolean isRegisteredForMotherMentor(String baseEntityID) {
-        String sql =
-                "SELECT SUM(count) count FROM (SELECT count(p."
-                        + DBConstants.KEY.BASE_ENTITY_ID
-                        + ") count FROM ec_mothermentor_enrollment p WHERE p."
-                        + DBConstants.KEY.BASE_ENTITY_ID
-                        + " = '"
-                        + baseEntityID
-                        + "' AND p."
-                        + DBConstants.KEY.IS_CLOSED
-                        + " = 0 UNION ALL SELECT count(s."
-                        + DBConstants.KEY.BASE_ENTITY_ID
-                        + ") count FROM ec_mothermentor_enrollment s WHERE s."
-                        + DBConstants.KEY.BASE_ENTITY_ID
-                        + " = '"
-                        + baseEntityID
-                        + "' AND s."
-                        + DBConstants.KEY.IS_CLOSED
-                        + " = 0 )";
+        return hasOpenEnrollment(getRepository().getReadableDatabase(), baseEntityID,
+                Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT);
+    }
 
-        DataMap<Integer> dataMap = cursor -> getCursorIntValue(cursor, "count");
+    public static boolean isRegisteredForMotherMentorIit(String baseEntityId) {
+        return hasOpenEnrollment(getRepository().getReadableDatabase(), baseEntityId,
+                Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_IIT);
+    }
 
-        List<Integer> res = readData(sql, dataMap);
-        if (res == null || res.size() != 1) return false;
-
-        return res.get(0) > 0;
+    public static boolean hasOpenEnrollment(SQLiteDatabase db, String clientId, String eventType) {
+        if (StringUtils.isBlank(clientId)) return false;
+        boolean iit = Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_IIT.equals(eventType);
+        String table = iit ? Constants.TABLES.MOTHERMENTOR_ENROLL_IIT
+                : Constants.TABLES.MOTHERMENTOR_ENROLLMENT;
+        String alternateType = iit ? eventType : Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM;
+        String canonicalType = iit ? eventType : Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT;
+        // An unprocessed local submission already claims the slot before EC projects the card.
+        try (Cursor cursor = db.rawQuery("SELECT 1 FROM " + table + " WHERE "
+                + DBConstants.KEY.BASE_ENTITY_ID + " = ? AND COALESCE("
+                + DBConstants.KEY.IS_CLOSED + ", 0) = 0 UNION ALL SELECT 1 FROM event WHERE "
+                + DBConstants.KEY.EVENT_BASE_ENTITY_ID + " = ? AND " + DBConstants.KEY.EVENT_TYPE
+                + " IN (?, ?) AND syncStatus = ? LIMIT 1",
+                new String[] {clientId, clientId, canonicalType, alternateType,
+                        BaseRepository.TYPE_Unprocessed})) {
+            return cursor != null && cursor.moveToFirst();
+        }
     }
 
     public static boolean isHouseholdEnrolledForMotherMentor(String householdBaseEntityId) {

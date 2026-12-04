@@ -10,6 +10,7 @@ import org.smartregister.chw.mothermentor.R;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository.State;
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildFeeding;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherBirthTest;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
@@ -41,7 +42,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
     }
 
     public String prepare(JSONObject entry, Map<String, String> answers, State child,
-            Map<String, String> candidates) throws JSONException {
+            Map<String, String> candidates, LocalDate assessment) throws JSONException {
         this.child = child;
         this.candidates = candidates;
         JSONObject form = new JSONObject(sourceForm);
@@ -94,10 +95,10 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         form.put("encounter_type", entry.getString("encounter_type"));
         form.put("metadata", entry.getJSONObject("metadata"));
         step.put("title", MotherMentorDeliveryChildren.label(context, number, child.getSex()));
-        LocalDate assessment = entryHelper.childAssessmentDate(form);
         MotherMentorMotherChildUtils.put(form, MAMA_CHILD_PATH, "true");
         MotherMentorAwaitedResults.append(context, form, child.getPendingMotherTests(), answers, assessment);
         MotherMentorMotherChildUtils.prepare(form, child, assessment);
+        MotherMentorChildFeeding.prepare(form, assessment);
         MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);
         if (entryHelper.canCarryWeaningDate(form) && cessation != null && child.getWeaningDate() != null) {
@@ -142,6 +143,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
             MotherMentorMotherChildUtils.put(payload, MotherMentorDeliveryChildren.LINK, child.getExplicitLink());
         }
         entryHelper.normalizeChildAssessment(payload, child);
+        MotherMentorChildFeeding.normalize(payload);
         MotherMentorAwaitedResults.normalize(payload, child.getPendingMotherTests());
         try {
             payload.getJSONObject("step1").put("title", MotherMentorDeliveryChildren.label(context, number,
@@ -162,6 +164,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         Map<String, String> values = MotherMentorMotherChildUtils.values(payload);
         return completed(MotherMentorDeliveryChildren.validSex(values.get(MotherMentorDeliveryChildren.SEX))
                 && MotherMentorMotherChildUtils.applies(values)
+                && MotherMentorChildFeeding.isComplete(payload)
                 && entryHelper.isChildAssessmentComplete(payload, values, child)
                 && MotherMentorAwaitedResults.isComplete(child.getPendingMotherTests(), values,
                         entryHelper.childAssessmentDate(payload)));

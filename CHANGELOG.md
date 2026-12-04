@@ -6,6 +6,41 @@ Android version code.
 
 ## Unreleased
 
+## 0.1.77-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
+
+### Fixed
+
+- Exclude a closed Partner from Mama Kinara All Clients classification when a finalized closure arrives before the enrollment summary update. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+
+## 0.1.76-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
+
+### Changed
+
+- Resolve the current Mother Mentor enrollment for All Clients by client ID, including when the client has another module's enrollment. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+
+## 0.1.75-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
+
+### Changed
+
+- Show “Aina za vyakula au vinywaji vingine anavyopewa mtoto” in the Kiswahili Mama Kadi child visit form and Visit History. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+
+## 0.1.74-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-03
+
+### Added
+
+- Record breast milk only or other feeds for each breastfeeding child under six
+  months at a Mama Kadi visit. Show the saved answers in visit history.
+  [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+
+### Fixed
+
+- Decline repeat Mama Kinara and Mama IIT enrollments while the matching episode is open. Keep prior closed-episode history when a new enrollment is recorded. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Rebuild Mama Kinara episodes from both enrollment encounter spellings. Keep visits saved with a legacy episode ID within the matching enrollment dates so earlier visits stay in History and the new episode starts with its own state. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Preserve this boundary when an undated legacy episode has a retained baseline and its original enrollment event is missing. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Use the wizard submission time to order same-day episodes so that an earlier confirmed Mama IIT closure cannot close a new PMTCT card. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Preserve the offset in saved Mama IIT follow-ups and recover the original occurrence time when a legacy visit was shifted during replay. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Save the moved area separately from the transfer facility in Mama IIT, Mtoto EID and Mwenzi follow-up, including the Mwenzi arrival form. Preserve existing facility observations in history. [CHW #1273](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1273)
+
 ## 0.1.69-UCSW-149-HEI-BREASTFEEDING-SNAPSHOT — 2026-11-25
 
 ### Fixed

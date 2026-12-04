@@ -25,6 +25,9 @@ public class BaseMotherMentorRegisterInteractor implements MotherMentorRegisterC
         Runnable runnable = () -> {
             try {
                 MotherMentorUtil.saveFormEvent(jsonString);
+            } catch (MotherMentorUtil.DuplicateEnrollmentException e) {
+                appExecutors.mainThread().execute(callBack::onRegistrationRejected);
+                return;
             } catch (Exception e) {
                 e.printStackTrace();
             }

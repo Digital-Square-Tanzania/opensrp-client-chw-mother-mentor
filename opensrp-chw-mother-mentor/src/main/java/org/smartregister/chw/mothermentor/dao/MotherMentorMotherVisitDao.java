@@ -2,6 +2,7 @@ package org.smartregister.chw.mothermentor.dao;
 
 import android.database.Cursor;
 
+import com.google.gson.JsonParseException;
 import net.zetetic.database.sqlcipher.SQLiteDatabase;
 
 import org.apache.commons.lang3.StringUtils;
@@ -15,6 +16,7 @@ import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 
 import java.util.ArrayList;
@@ -56,37 +58,29 @@ public final class MotherMentorMotherVisitDao {
         if (rowDate.isEmpty()) rowDate = value(row, DBConstants.KEY.ENROLLMENT_DATE);
         long rowTime = timestamp(rowDate);
         String legacyId = "legacy:" + motherId + (rowDate.isEmpty() ? "" : ":" + rowDate);
-        Enrollment latest = latestEnrollment(db, motherId);
-        if (latest != null && rowTime <= latest.time) {
-            Map<String, String> original =
-                    MotherMentorVisitCompletion.observationValues(latest.event.optJSONArray("obs"));
-            return new Context(latest.id, rowTime == 0 || rowTime == latest.time ? legacyId : "",
-                    normalizePregnancy(value(original, DBConstants.KEY.PREGNANCY_STATUS)),
-                    value(row, DBConstants.KEY.CHILD_DOB),
-                    value(original, DBConstants.KEY.CHILD_DOB), familyId(db, motherId),
-                    latest.time);
-        }
+        String familyId = familyId(db, motherId);
         Context legacy = new Context(legacyId, legacyId,
                 normalizePregnancy(value(row, DBConstants.KEY.PREGNANCY_STATUS)),
                 value(row, DBConstants.KEY.CHILD_DOB), value(row, DBConstants.KEY.CHILD_DOB),
-                familyId(db, motherId), rowTime);
-        if (hasTable(db, Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT)) {
-            try (Cursor cursor = db.rawQuery("SELECT "
-                                 + DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS + ", "
-                                 + DBConstants.KEY.CHILD_DOB + " FROM "
-                                 + Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT + " WHERE "
-                                 + DBConstants.KEY.MAMA_ENROLLMENT_ID + " = ? AND "
-                                 + DBConstants.KEY.BASE_ENTITY_ID + " = ? LIMIT 1",
-                         new String[] {legacyId, motherId})) {
-                if (cursor.moveToFirst()) {
-                    return new Context(legacyId, legacyId,
-                            normalizePregnancy(
-                                    text(cursor, DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS)),
-                            legacy.getChildDob(), text(cursor, DBConstants.KEY.CHILD_DOB),
-                            legacy.getFamilyId(), rowTime);
-                }
-            }
+                familyId, rowTime);
+        List<Enrollment> enrollments = enrollmentsNewestFirst(db, motherId);
+        Enrollment latest = enrollments.isEmpty() ? null : enrollments.get(0);
+        if (latest != null && rowTime <= latest.time) {
+            Map<String, String> original =
+                    MotherMentorVisitCompletion.observationValues(latest.event.optJSONArray("obs"));
+            // A retained undated baseline can predate the only raw enrollment still on device.
+            boolean hasUndatedBaseline =
+                    rowDate.isEmpty() && readFrozenLegacy(db, motherId, legacy) != null;
+            // Undated projections can reuse the same legacy ID for several wizard enrollments.
+            // The raw form ID is canonical, and legacy visits must qualify by their event date.
+            return new Context(latest.id, rowDate.isEmpty() || rowTime == latest.encounterTime ? legacyId : "",
+                    normalizePregnancy(value(original, DBConstants.KEY.PREGNANCY_STATUS)),
+                    value(row, DBConstants.KEY.CHILD_DOB),
+                    value(original, DBConstants.KEY.CHILD_DOB), familyId,
+                    latest.time, enrollments.size() == 1 && !hasUndatedBaseline);
         }
+        Context frozen = readFrozenLegacy(db, motherId, legacy);
+        if (frozen != null) return frozen;
         for (Visit visit : getFinalizedVisits(db, motherId, null, legacy)) {
             try {
                 Map<String, String> recorded = MotherMentorVisitCompletion.observationValues(
@@ -106,11 +100,32 @@ public final class MotherMentorMotherVisitDao {
         return legacy;
     }
 
+    private static Context readFrozenLegacy(SQLiteDatabase db, String motherId, Context legacy) {
+        if (!hasTable(db, Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT)) return null;
+        try (Cursor cursor = db.rawQuery("SELECT "
+                             + DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS + ", "
+                             + DBConstants.KEY.CHILD_DOB + " FROM "
+                             + Constants.TABLES.MOTHERMENTOR_MOTHER_CONTEXT + " WHERE "
+                             + DBConstants.KEY.MAMA_ENROLLMENT_ID + " = ? AND "
+                             + DBConstants.KEY.BASE_ENTITY_ID + " = ? LIMIT 1",
+                     new String[] {legacy.getEnrollmentId(), motherId})) {
+            if (!cursor.moveToFirst()) return null;
+            return new Context(legacy.getEnrollmentId(), legacy.getEnrollmentId(),
+                    normalizePregnancy(text(cursor, DBConstants.KEY.MAMA_ENROLLMENT_PREGNANCY_STATUS)),
+                    legacy.getChildDob(), text(cursor, DBConstants.KEY.CHILD_DOB),
+                    legacy.getFamilyId(), legacy.getEnrollmentTime());
+        }
+    }
+
     public static boolean belongsToCurrentEnrollment(
             SQLiteDatabase db, String motherId, String eventJson) {
+        return belongsToEnrollment(getContext(db, motherId), eventJson);
+    }
+
+    public static boolean belongsToEnrollment(Context context, String eventJson) {
         if (StringUtils.isBlank(eventJson)) return false;
         try {
-            return belongs(new JSONObject(eventJson), getContext(db, motherId));
+            return belongs(new JSONObject(eventJson), context);
         } catch (JSONException invalid) {
             return false;
         }
@@ -239,33 +254,49 @@ public final class MotherMentorMotherVisitDao {
 
     private static boolean belongs(JSONObject event, Context context) {
         if (context.getEnrollmentId().isEmpty()) return false;
-        String id = value(MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs")),
-                DBConstants.KEY.MAMA_ENROLLMENT_ID);
-        return id.isEmpty() ? timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP))
-                                >= context.enrollmentTime
-                        && timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP)) > 0
-                            : id.equals(context.id)
-                        || (!context.legacyId.isEmpty() && id.equals(context.legacyId));
+        Map<String, String> observations =
+                MotherMentorVisitCompletion.observationValues(event.optJSONArray("obs"));
+        String id = value(observations, DBConstants.KEY.MAMA_ENROLLMENT_ID);
+        if (id.equals(context.id)) return true;
+        if (!id.isEmpty() && !id.equals(context.legacyId)) return false;
+
+        Object eventDate = event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP);
+        LocalDate day = eventDate instanceof String ? calendarDate((String) eventDate) : null;
+        if (day == null) {
+            long time = timestamp(eventDate);
+            if (time > 0) return time >= context.enrollmentTime;
+            day = calendarDate(value(observations, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE));
+        }
+        if (day == null) return false;
+        if (context.enrollmentTime == 0) return true;
+        LocalDate start = new LocalDate(context.enrollmentTime);
+        // A date without a time cannot disambiguate visits on a re-enrollment day.
+        return day.isAfter(start) || (context.allowDateOnlyOnStart && day.equals(start));
     }
 
-    private static Enrollment latestEnrollment(SQLiteDatabase db, String motherId) {
-        if (!hasTable(db, "event")) return null;
+    private static List<Enrollment> enrollmentsNewestFirst(SQLiteDatabase db, String motherId) {
+        if (!hasTable(db, "event")) return Collections.emptyList();
         Map<String, Enrollment> revisions = new HashMap<>();
         try (Cursor cursor = db.rawQuery("SELECT * FROM event WHERE "
                              + DBConstants.KEY.EVENT_BASE_ENTITY_ID + " = ? AND "
-                             + DBConstants.KEY.EVENT_TYPE + " = ?",
-                     new String[] {motherId, Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT})) {
+                             + DBConstants.KEY.EVENT_TYPE + " IN (?, ?)",
+                     new String[] {motherId, Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT,
+                             Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM})) {
             while (cursor.moveToNext()) {
                 try {
                     JSONObject event = new JSONObject(text(cursor, DBConstants.KEY.EVENT_JSON));
                     String id = event.optString(DBConstants.KEY.EVENT_FORM_SUBMISSION_ID,
                             text(cursor, DBConstants.KEY.EVENT_FORM_SUBMISSION_ID));
-                    long time = timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP));
-                    if (time == 0)
-                        time = timestamp(text(cursor, DBConstants.KEY.EVENT_DATE_TIMESTAMP));
-                    if (id.isEmpty() || time == 0) continue;
-                    Enrollment next =
-                            new Enrollment(id, time, timestamp(event.opt("version")), event);
+                    String encounterDate = event.optString(DBConstants.KEY.EVENT_DATE_TIMESTAMP);
+                    long encounterTime = timestamp(encounterDate);
+                    if (encounterTime == 0) {
+                        encounterDate = text(cursor, DBConstants.KEY.EVENT_DATE_TIMESTAMP);
+                        encounterTime = timestamp(encounterDate);
+                    }
+                    if (id.isEmpty() || encounterTime == 0) continue;
+                    Enrollment next = new Enrollment(id, encounterTime,
+                            episodeStart(event, encounterDate, encounterTime),
+                            timestamp(event.opt("version")), event);
                     Enrollment old = revisions.get(id);
                     if (old == null || next.version > old.version) revisions.put(id, next);
                 } catch (JSONException ignored) {
@@ -273,15 +304,47 @@ public final class MotherMentorMotherVisitDao {
                 }
             }
         }
-        Enrollment latest = null;
-        for (Enrollment candidate : revisions.values()) {
-            if (!candidate.event.optBoolean("voided")
-                    && (latest == null || candidate.time > latest.time
-                            || (candidate.time == latest.time
-                                    && candidate.id.compareTo(latest.id) > 0)))
-                latest = candidate;
+        List<Enrollment> enrollments = new ArrayList<>(revisions.values());
+        enrollments.removeIf(enrollment -> enrollment.event.optBoolean("voided"));
+        enrollments.sort(Comparator.comparingLong((Enrollment enrollment) -> enrollment.time)
+                                 .thenComparing(enrollment -> enrollment.id)
+                                 .reversed());
+        return enrollments;
+    }
+
+    private static long episodeStart(JSONObject event, String encounterDate, long encounterTime) {
+        DateTime encounter = new DateTime(encounterTime);
+        try {
+            encounter = DateTime.parse(encounterDate);
+        } catch (IllegalArgumentException ignored) {
+            // Epoch timestamps use the device timezone.
         }
-        return latest;
+        if (encounter.getMillisOfDay() != 0) return encounterTime;
+
+        // The wizard's Today metadata produces midnight. Its creation time restores the
+        // ordering of same-day enrollments and visits without moving a backdated encounter.
+        Object dateCreated = event.opt("dateCreated");
+        long created = timestamp(dateCreated);
+        LocalDate creationDay = new LocalDate(created, encounter.getZone());
+        if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(
+                        event.optString(DBConstants.KEY.EVENT_TYPE))
+                && encounterDate.endsWith("Z") && dateCreated instanceof String
+                && ((String) dateCreated).endsWith("Z")) {
+            // Client-model Date fields are written in local time by the form codec.
+            // Decode them with the same codec before comparing with IIT's offset timestamps.
+            try {
+                Date submitted = JsonFormUtils.gson.fromJson(
+                        JSONObject.quote((String) dateCreated), Date.class);
+                if (submitted != null) {
+                    created = submitted.getTime();
+                    creationDay = new LocalDate(created);
+                }
+            } catch (JsonParseException ignored) {
+                return encounterTime;
+            }
+        }
+        return created > 0 && creationDay.equals(encounter.toLocalDate())
+                ? created : encounterTime;
     }
 
     private static String familyId(SQLiteDatabase db, String motherId) {
@@ -373,9 +436,17 @@ public final class MotherMentorMotherVisitDao {
         private final String enrollmentChildDob;
         private final String familyId;
         private final long enrollmentTime;
+        private final boolean allowDateOnlyOnStart;
 
         public Context(String id, String legacyId, String pregnancyStatus, String childDob,
                 String enrollmentChildDob, String familyId, long enrollmentTime) {
+            this(id, legacyId, pregnancyStatus, childDob, enrollmentChildDob, familyId,
+                    enrollmentTime, true);
+        }
+
+        private Context(String id, String legacyId, String pregnancyStatus, String childDob,
+                String enrollmentChildDob, String familyId, long enrollmentTime,
+                boolean allowDateOnlyOnStart) {
             this.id = id;
             this.legacyId = legacyId;
             this.pregnancyStatus = pregnancyStatus;
@@ -383,6 +454,7 @@ public final class MotherMentorMotherVisitDao {
             this.enrollmentChildDob = enrollmentChildDob;
             this.familyId = familyId;
             this.enrollmentTime = enrollmentTime;
+            this.allowDateOnlyOnStart = allowDateOnlyOnStart;
         }
 
         public static Context empty() {
@@ -410,12 +482,14 @@ public final class MotherMentorMotherVisitDao {
 
     private static final class Enrollment {
         final String id;
+        final long encounterTime;
         final long time;
         final long version;
         final JSONObject event;
 
-        Enrollment(String id, long time, long version, JSONObject event) {
+        Enrollment(String id, long encounterTime, long time, long version, JSONObject event) {
             this.id = id;
+            this.encounterTime = encounterTime;
             this.time = time;
             this.version = version;
             this.event = event;

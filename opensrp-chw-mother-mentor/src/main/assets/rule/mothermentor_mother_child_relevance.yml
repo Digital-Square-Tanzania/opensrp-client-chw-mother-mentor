@@ -34,6 +34,27 @@ condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive
 actions:
   - "isRelevant = true"
 ---
+name: step1_mama_child_feeding_type
+description: Feeding for a breastfed child younger than six months
+priority: 1
+condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_child_under_six_months == 'true' && step1_mama_breastfeeding_status == 'breastfeeding'"
+actions:
+  - "isRelevant = true"
+---
+name: step1_other_food_child_feeds
+description: Record the other feeds given
+priority: 1
+condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_child_under_six_months == 'true' && step1_mama_breastfeeding_status == 'breastfeeding' && step1_mama_child_feeding_type == 'other_feeds'"
+actions:
+  - "isRelevant = true"
+---
+name: step1_other_food_child_feeds_specify
+description: Specify the feed when Other is selected
+priority: 1
+condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_child_under_six_months == 'true' && step1_mama_breastfeeding_status == 'breastfeeding' && step1_mama_child_feeding_type == 'other_feeds' && step1_other_food_child_feeds != null && step1_other_food_child_feeds.contains('chk_something_else')"
+actions:
+  - "isRelevant = true"
+---
 name: step1_mama_tarehe_acha_kunyonyesha
 description: Mother child assessment relevance
 priority: 1
