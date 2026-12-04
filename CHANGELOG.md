@@ -6,6 +6,12 @@ Android version code.
 
 ## Unreleased
 
+## 0.1.75-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
+
+### Changed
+
+- Show “Aina za vyakula au vinywaji vingine anavyopewa mtoto” in the Kiswahili Mama Kadi child visit form and Visit History. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+
 ## 0.1.74-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-03
 
 ### Added

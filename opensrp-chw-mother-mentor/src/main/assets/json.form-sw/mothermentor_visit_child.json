@@ -325,7 +325,7 @@
         "openmrs_entity": "concept",
         "openmrs_entity_id": "other_food_child_feeds",
         "type": "check_box",
-        "label": "Aina ya mbadala anaopewa",
+        "label": "Aina za vyakula au vinywaji vingine anavyopewa mtoto",
         "combine_checkbox_option_values": "true",
         "options": [
           {
