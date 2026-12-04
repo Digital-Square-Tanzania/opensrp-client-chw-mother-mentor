@@ -271,11 +271,21 @@ public class MotherMentorHouseholdClosureRepositoryTest {
 
     @Test
     public void unscopedPartTwoVisitsUseSourceTimeRatherThanImportTime() throws Exception {
+        String renewal = "2026-10-01T08:00:00.000+03:00";
+        enrollment("current-episode", renewal, 2);
+        changeEnrollment(map(EVENT_DATE, renewal));
         Map<String, String> values = missing("house_closed");
         values.remove(HOUSEHOLD_ENROLLMENT_ID);
         visit("old", "form-old", "30-09-2026", 1, values);
         visit("current", "form-current", "02-10-2026", 1, values);
         MotherMentorHouseholdClosureRepository.upgrade(database);
+        assertEquals(1, state().getHouseClosedCount());
+
+        ContentValues imported = new ContentValues();
+        imported.put(VISIT_JSON, new JSONObject(event("form-old", "30-09-2026", 2, values))
+                .put(EVENT_DATE_TIMESTAMP, "2026-10-03T10:00:00.000+03:00").toString());
+        data.update(VisitRepository.VISIT_TABLE, imported, VISIT_ID + " = ?", new String[] {"old"});
+        MotherMentorHouseholdClosureRepository.rebuild(database, HOUSEHOLD);
         assertEquals(1, state().getHouseClosedCount());
     }
 

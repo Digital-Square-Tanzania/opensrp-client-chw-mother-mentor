@@ -158,7 +158,8 @@ public final class MotherMentorHouseholdClosureRepository {
             JSONObject event = new JSONObject(eventJson);
             Map<String, String> values = MotherMentorHouseholdVisitUtils.observationValues(
                     event.optJSONArray("obs"));
-            return sameEnrollment(values, timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP)),
+            Date serviceDate = MotherMentorHouseholdVisitUtils.getVisitDate(new Visit(), event, values);
+            return sameEnrollment(values, timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP)), serviceDate,
                     episode(database, householdId, enrollment));
         } catch (JSONException invalid) {
             return false;
@@ -265,14 +266,14 @@ public final class MotherMentorHouseholdClosureRepository {
                     String recorded = value(values, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE);
                     long eventTime = timestamp(event.opt(DBConstants.KEY.EVENT_DATE_TIMESTAMP));
                     boolean valid = !event.optBoolean("voided")
-                            && sameEnrollment(values, eventTime, episode)
                             && "2".equals(values.get(DBConstants.KEY.HOUSEHOLD_FOLLOW_UP_SCHEMA))
                             && MotherMentorHouseholdVisitUtils.isComplete(values)
                             && (recorded.matches("[0-9]{2}-[0-9]{2}-[0-9]{4}")
                                     || recorded.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"));
                     Date date = valid ? MotherMentorHouseholdVisitUtils.getVisitDate(
                             new Visit(), event, values) : null;
-                    valid = valid && date != null && iso(date).compareTo(today) <= 0;
+                    valid = valid && date != null && iso(date).compareTo(today) <= 0
+                            && sameEnrollment(values, eventTime, date, episode);
                     candidates.add(new Evidence(id, formId, valid ? iso(date) : "", eventTime,
                             timestamp(event.opt("version")), json, values, valid,
                             event.optInt("clientApplicationVersion")));
@@ -306,9 +307,10 @@ public final class MotherMentorHouseholdClosureRepository {
         return result;
     }
 
-    private static boolean sameEnrollment(Map<String, String> values, long eventTime, Episode episode) {
+    private static boolean sameEnrollment(Map<String, String> values, long eventTime, Date serviceDate, Episode episode) {
         String visitEnrollment = value(values, DBConstants.KEY.HOUSEHOLD_ENROLLMENT_ID);
         return visitEnrollment.isEmpty() ? eventTime > 0 && eventTime >= episode.started
+                && serviceDate != null && iso(serviceDate).compareTo(iso(new Date(episode.started))) >= 0
                 : visitEnrollment.equals(episode.id) || visitEnrollment.equals(episode.legacyId);
     }
 
