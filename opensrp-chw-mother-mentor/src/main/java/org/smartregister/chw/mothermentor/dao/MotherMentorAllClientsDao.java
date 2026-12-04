@@ -2,6 +2,8 @@ package org.smartregister.chw.mothermentor.dao;
 
 import android.database.Cursor;
 
+import net.zetetic.database.sqlcipher.SQLiteDatabase;
+
 import org.apache.commons.lang3.StringUtils;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.util.Constants;
@@ -23,18 +25,33 @@ public final class MotherMentorAllClientsDao {
     private static final String PARTNER = Constants.TABLES.MOTHERMENTOR_ENROLL_PARTNER;
     private static final String CHILD_EID = Constants.TABLES.MOTHERMENTOR_ENROLL_CHILD_EID;
     private static final String QUERY = applicableEnrollmentQuery(null);
+    private static final String QUERY_WITHOUT_PARTNER = applicableEnrollmentQuery(null, false);
 
     private MotherMentorAllClientsDao() {}
 
     public static Enrollment findApplicableEnrollment(String baseEntityId) {
         if (StringUtils.isBlank(baseEntityId)) return Enrollment.NONE;
-        try (Cursor cursor = MotherMentorLibrary.getInstance().getRepository().getReadableDatabase()
-                .rawQuery(QUERY, new String[]{baseEntityId})) {
+        SQLiteDatabase database = MotherMentorLibrary.getInstance().getRepository().getReadableDatabase();
+        Enrollment enrollment = find(database, baseEntityId, QUERY);
+        // A finalized closure can sync before the Partner enrollment summary is rebuilt.
+        if (enrollment == Enrollment.PARTNER
+                && !MotherMentorPartnerFollowUpDao.getContext(baseEntityId, null, null).isActive()) {
+            return find(database, baseEntityId, QUERY_WITHOUT_PARTNER);
+        }
+        return enrollment;
+    }
+
+    private static Enrollment find(SQLiteDatabase database, String baseEntityId, String query) {
+        try (Cursor cursor = database.rawQuery(query, new String[]{baseEntityId})) {
             return cursor.moveToFirst() ? Enrollment.valueOf(cursor.getString(0)) : Enrollment.NONE;
         }
     }
 
     static String applicableEnrollmentQuery(Date serviceDate) {
+        return applicableEnrollmentQuery(serviceDate, true);
+    }
+
+    private static String applicableEnrollmentQuery(Date serviceDate, boolean includePartner) {
         String partnerCondition = serviceDate == null
                 ? MotherMentorPartnerFollowUpDao.activeEnrollmentCondition(PARTNER)
                 : MotherMentorPartnerFollowUpDao.activeEnrollmentCondition(PARTNER, serviceDate);
@@ -47,7 +64,7 @@ public final class MotherMentorAllClientsDao {
                 + whenEnrolled(MOTHER, motherCondition, Enrollment.MOTHER)
                 + whenEnrolled(IIT, MotherMentorIitFollowUpDao.registerCondition(false),
                         Enrollment.MOTHER_IIT)
-                + whenEnrolled(PARTNER, partnerCondition, Enrollment.PARTNER)
+                + (includePartner ? whenEnrolled(PARTNER, partnerCondition, Enrollment.PARTNER) : "")
                 + whenEnrolled(CHILD_EID, MotherMentorDao.getActiveClientCondition(CHILD_EID),
                         Enrollment.CHILD_EID)
                 + " ELSE '" + Enrollment.NONE + "' END FROM selected_client";

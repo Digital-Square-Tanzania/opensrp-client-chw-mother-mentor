@@ -6,6 +6,12 @@ Android version code.
 
 ## Unreleased
 
+## 0.1.77-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
+
+### Fixed
+
+- Exclude a closed Partner from Mama Kinara All Clients classification when a finalized closure arrives before the enrollment summary update. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+
 ## 0.1.76-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
 
 ### Changed

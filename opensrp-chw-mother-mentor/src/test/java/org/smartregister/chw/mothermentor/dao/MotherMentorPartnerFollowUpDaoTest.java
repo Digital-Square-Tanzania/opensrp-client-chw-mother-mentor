@@ -29,6 +29,7 @@ import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
+import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.repository.Repository;
 
 import java.text.SimpleDateFormat;
@@ -70,7 +71,7 @@ public class MotherMentorPartnerFollowUpDaoTest {
                 BASE_ENTITY_ID, ENTITY_ID, FOLLOW_UP_CATEGORY, FOLLOW_UP_OUTCOME, MOTHERMENTOR_VISIT_DATE,
                 PARTNER_FOLLOW_UP_SCHEMA, PARTNER_LINKAGE_ID, PARTNER_FOLLOW_UP_PHASE,
                 FOLLOW_UP_STATUS, PARTNER_FACILITY_AGREEMENT, PARTNER_TESTING_REFERRAL_GIVEN, PARTNER_NOT_FOUND_REASON,
-                PARTNER_NOT_FOUND_REASON_OTHER, PARTNER_FOLLOW_UP_END,
+                PARTNER_NOT_FOUND_REASON_OTHER, FOLLOW_UP_MOVED_AREA, PARTNER_FOLLOW_UP_END,
                 PARTNER_ARRIVED_AT_FACILITY, PARTNER_FACILITY_ARRIVAL_DATE,
                 PARTNER_EDUCATION_PROVIDED, PARTNER_EDUCATION_TOPICS,
                 PARTNER_HIV_TESTED, PARTNER_HIV_RESULT, PARTNER_HIV_NOT_TESTED_REASON,
@@ -151,6 +152,40 @@ public class MotherMentorPartnerFollowUpDaoTest {
         stageVisit("completion", "28-10-2026", true, completed());
         assertEquals(Enrollment.PARTNER, classify("partner", "2026-10-28 23:59:59"));
         assertEquals(Enrollment.NONE, classify("partner", "2026-10-29 00:00:00"));
+    }
+
+    @Test
+    public void allClientsSkipsSyncedMovedPartnerBeforeItsEnrollmentSummaryUpdates() throws Exception {
+        stageVisit("tracing", "26-10-2026", true, tracingAgreement("yes"));
+        Map<String, String> moved = map(FOLLOW_UP_CATEGORY, "PARTNER",
+                PARTNER_FOLLOW_UP_SCHEMA, "3", PARTNER_LINKAGE_ID, "link-one",
+                PARTNER_FOLLOW_UP_PHASE, "attendance", FOLLOW_UP_STATUS, "not_found",
+                PARTNER_NOT_FOUND_REASON, "moved", FOLLOW_UP_MOVED_AREA, "Synthetic ward");
+        stageVisit("synced-closure", "27-10-2026", false, moved);
+        assertEquals(Enrollment.PARTNER, MotherMentorAllClientsDao.findApplicableEnrollment("partner"));
+
+        // The sync visit is finalized while the enrollment row still looks open.
+        data.execSQL("UPDATE " + VisitRepository.VISIT_TABLE + " SET " + PROCESSED
+                + " = 1 WHERE " + VISIT_ID + " = ?", new Object[]{"synced-closure"});
+        MotherMentorPartnerClosure state =
+                MotherMentorPartnerClosureRepository.getState(cipher, "partner", null);
+        assertEquals(MotherMentorPartnerClosure.MOVED, state.getStatus());
+        assertEquals("Synthetic ward", state.getMovedArea());
+        assertFalse(MotherMentorPartnerFollowUpDao.getContext("partner", null, new Date()).isActive());
+        assertEquals(Enrollment.NONE, MotherMentorAllClientsDao.findApplicableEnrollment("partner"));
+
+        insert(Constants.TABLES.MOTHERMENTOR_ENROLL_CHILD_EID,
+                map(BASE_ENTITY_ID, "partner", IS_CLOSED, "0"));
+        assertEquals(Enrollment.CHILD_EID, MotherMentorAllClientsDao.findApplicableEnrollment("partner"));
+        try (Cursor visits = data.rawQuery("SELECT " + VISIT_ID + " FROM " + VisitRepository.VISIT_TABLE
+                + " WHERE " + BASE_ENTITY_ID + " = ? AND " + PROCESSED + " = 1 ORDER BY " + VISIT_ID,
+                new String[]{"partner"})) {
+            assertEquals(2, visits.getCount());
+            assertTrue(visits.moveToFirst());
+            assertEquals("synced-closure", visits.getString(0));
+            assertTrue(visits.moveToNext());
+            assertEquals("tracing", visits.getString(0));
+        }
     }
 
     private Enrollment classify(String baseEntityId, String now) throws Exception {
