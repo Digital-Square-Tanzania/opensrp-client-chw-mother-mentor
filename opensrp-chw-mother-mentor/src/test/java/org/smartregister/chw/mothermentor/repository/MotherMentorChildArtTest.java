@@ -1,0 +1,209 @@
+package org.smartregister.chw.mothermentor.repository;
+
+import static org.junit.Assert.*;
+import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.*;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.res.Configuration;
+
+import com.vijay.jsonwizard.rules.RulesEngineFactory;
+import com.vijay.jsonwizard.utils.Utils;
+
+import org.jeasy.rules.api.Facts;
+import org.joda.time.LocalDate;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
+import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
+import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Scanner;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, sdk = 28, manifest = Config.NONE)
+public class MotherMentorChildArtTest {
+    private final Context context = RuntimeEnvironment.getApplication();
+
+    @Test
+    public void firstPositiveAsksOnceBeforeConfirmationAndSavesUnderTheCorrectChild() throws Exception {
+        JSONObject form = form("mothermentor_visit_child");
+        form.put(MotherMentorDeliveryChildren.NUMBER, 2);
+        set(form, MAMA_CHILD_STATUS, "alive");
+        set(form, MAMA_HEI_DUE_TESTS, "[six_weeks]");
+        set(form, MAMA_HEI_TEST_DONE, "yes");
+        List<MotherMentorChildArt.Question> questions = MotherMentorChildArt.motherQuestions("", Collections.emptyList());
+        MotherMentorChildArt.prepareVisit(form, context, questions, false, "");
+        String art = after(MAMA_HEI_TEST_RESULT);
+        assertEquals(index(form, MAMA_HEI_TEST_RESULT) + 1, index(form, art));
+        assertTrue(index(form, art) < index(form, MAMA_HEI_CONFIRMATORY_TEST_DONE));
+        assertTrue(field(form, art).getJSONObject("v_required").getBoolean("value"));
+
+        for (String result : new String[] {"negative", "pending", "positive"}) {
+            set(form, MAMA_HEI_TEST_RESULT, result);
+            assertEquals("positive".equals(result), relevant(form, art));
+            assertEquals(!"positive".equals(result), MotherMentorChildArt.captureVisit(form, questions));
+        }
+        set(form, art, "no");
+        assertTrue(relevant(form, art + "_advice"));
+        assertTrue(MotherMentorChildArt.captureVisit(form, questions));
+        Map<String, String> stored = MotherMentorDeliveryChildren.actionValues(form);
+        assertEquals("no", stored.get(MotherMentorDeliveryChildren.observationKey(2, CHILD_ART_STARTED)));
+        assertFalse(stored.containsKey(MotherMentorDeliveryChildren.observationKey(1, CHILD_ART_STARTED)));
+        assertFalse(stored.containsKey(MotherMentorDeliveryChildren.observationKey(2, art)));
+
+        set(form, MAMA_BIRTH_TEST_REQUIRED, "true");
+        set(form, MAMA_BIRTH_TEST_DONE, "yes");
+        set(form, MAMA_BIRTH_TEST_RESULT, "positive");
+        assertTrue(relevant(form, after(MAMA_BIRTH_TEST_RESULT)));
+        assertFalse(relevant(form, art));
+        assertFalse(MotherMentorChildArt.captureVisit(form, questions));
+        assertEquals("", field(form, CHILD_ART_STARTED).getString("value"));
+    }
+
+    @Test
+    public void awaitedScreeningAndEidReturnUseTheInitialResultAndCaregiverWording() throws Exception {
+        LocalDate sampleDate = new LocalDate(2026, 11, 20);
+        MotherMentorMotherResultEvent.PendingTest sample =
+                new MotherMentorMotherResultEvent.PendingTest("synthetic", Stage.SIX_WEEKS, sampleDate, false);
+        JSONObject mother = form("mothermentor_visit_child");
+        List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(sample);
+        MotherMentorAwaitedResults.append(context, mother, samples, Collections.emptyMap(), sampleDate);
+        MotherMentorChildArt.prepareVisit(mother, context, MotherMentorChildArt.motherQuestions("", samples), false, "");
+        String awaited = MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.RESULT);
+        set(mother, MAMA_CHILD_STATUS, "alive");
+        set(mother, MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIVED), "yes");
+        set(mother, awaited, "positive");
+        assertTrue(relevant(mother, after(awaited)));
+        assertTrue(index(mother, after(awaited)) < index(mother,
+                MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.CONFIRMATION_DONE)));
+
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        config.setLocale(new Locale("sw"));
+        Context swahili = context.createConfigurationContext(config);
+        JSONObject eid = form("mothermentor_child_eid_hei");
+        MotherMentorChildArt.prepareVisit(eid, swahili, MotherMentorChildArt.eidQuestions(""), true, "");
+        set(eid, MTOTO_RETURN_FLOW, "1");
+        set(eid, MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
+        set(eid, MTOTO_RESULT_RECEIVED, "yes");
+        set(eid, MTOTO_RECEIVED_RESULT, "positive");
+        String art = after(MTOTO_RECEIVED_RESULT);
+        assertTrue(relevant(eid, art));
+        assertEquals("Mtoto ameanzishiwa matibabu (ART)?", field(eid, art).getString("label"));
+        set(eid, art, "no");
+        assertTrue(relevant(eid, art + "_advice"));
+        assertEquals("Mshauri mlezi ampeleke mtoto kituoni kwa ajili ya kuanzishiwa matibabu (ART).",
+                field(eid, art + "_advice").getString("text"));
+        set(eid, MTOTO_RUFAA_STATE_BEFORE, "awaiting_confirm");
+        assertFalse(relevant(eid, art));
+        assertFalse(relevant(eid, art + "_advice"));
+
+        set(eid, MTOTO_RUFAA_STATE_BEFORE, "referred");
+        set(eid, CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+        set(eid, MAMA_HEI_TEST_DONE, "yes");
+        set(eid, CHILD_EID_TEST_TYPE, "six_weeks");
+        set(eid, MAMA_HEI_DUE_TESTS, "[six_weeks]");
+        set(eid, MAMA_HEI_TEST_RESULT, "positive");
+        String screening = after(MAMA_HEI_TEST_RESULT);
+        assertTrue(relevant(eid, screening));
+        assertEquals(index(eid, MAMA_HEI_TEST_RESULT) + 1, index(eid, screening));
+        assertTrue(index(eid, screening) < index(eid, MTOTO_CONFIRMATORY_TEST_DONE));
+        set(eid, MTOTO_RUFAA_STATE_BEFORE, "confirmation_referred");
+        assertFalse(relevant(eid, screening));
+    }
+
+    @Test
+    public void replayRepeatsNoUntilYesAndRestoreOnlyUsesTheCurrentVisitAnswer() throws Exception {
+        String prior = MotherMentorChildArt.replay("", "no");
+        assertEquals("no", MotherMentorChildArt.replay(prior, ""));
+        JSONObject form = form("mothermentor_child_eid_hei");
+        List<MotherMentorChildArt.Question> repeat = MotherMentorChildArt.eidQuestions(prior);
+        MotherMentorChildArt.prepareVisit(form, context, repeat, false, "");
+        String art = after(MAMA_BREASTFEEDING_STATUS);
+        assertTrue(relevant(form, art));
+        assertFalse(MotherMentorChildArt.captureVisit(form, repeat));
+        set(form, art, "yes");
+        assertTrue(MotherMentorChildArt.captureVisit(form, repeat));
+        prior = MotherMentorChildArt.replay(prior, field(form, CHILD_ART_STARTED).getString("value"));
+        assertEquals("yes", MotherMentorChildArt.replay(prior, "no"));
+        assertTrue(MotherMentorChildArt.eidQuestions(prior).isEmpty());
+        assertTrue(MotherMentorChildArt.motherQuestions(prior, Collections.emptyList()).isEmpty());
+
+        JSONObject reopened = form("mothermentor_child_eid_hei");
+        MotherMentorChildArt.prepareVisit(reopened, context, repeat, false, "yes");
+        assertEquals("yes", field(reopened, art).getString("value"));
+    }
+
+    @Test
+    public void resultActionPreservesConfirmationAndValidatesAnInitialArtAnswer() throws Exception {
+        JSONObject form = form("mothermentor_child_eid_record_result");
+        set(form, MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
+        MotherMentorChildArt.prepareResult(form, context, false, "", "awaiting_result", "");
+        assertTrue(index(form, CHILD_ART_STARTED) < index(form, MTOTO_CONFIRMATORY_TEST_DONE));
+        set(form, MTOTO_RECEIVED_RESULT, "positive");
+        assertTrue(relevant(form, CHILD_ART_STARTED));
+        set(form, CHILD_ART_STARTED, "no");
+        assertEquals("Advise the mother to take the child to the facility to start treatment (ART).",
+                field(form, CHILD_ART_STARTED + "_advice").getString("text"));
+        LocalDate today = new LocalDate(2026, 12, 4);
+        MotherMentorMotherResultEvent.PendingTest sample =
+                new MotherMentorMotherResultEvent.PendingTest("synthetic", Stage.SIX_WEEKS, today.minusDays(7), false);
+        assertFalse(new MotherMentorMotherResultEvent.Answers("positive", today, "no", "").isArtComplete(sample));
+        assertTrue(new MotherMentorMotherResultEvent.Answers("positive", today, "no", "", "no").isArtComplete(sample));
+        assertEquals("", new MotherMentorMotherResultEvent.Answers("negative", today, "", "", "yes").getArtAnswer());
+
+        JSONObject confirmation = form("mothermentor_child_eid_record_result");
+        MotherMentorChildArt.prepareResult(confirmation, context, true, "", "awaiting_confirm", "");
+        assertNull(field(confirmation, CHILD_ART_STARTED));
+    }
+
+    private JSONObject form(String name) throws Exception {
+        try (Scanner source = new Scanner(context.getAssets().open("json.form/" + name + ".json"), "UTF-8")) {
+            return new JSONObject(source.useDelimiter("\\A").next());
+        }
+    }
+
+    private boolean relevant(JSONObject form, String key) throws Exception {
+        JSONArray rules = field(form, key).getJSONObject("relevance").getJSONObject("rules-engine")
+                .getJSONObject("ex-rules").getJSONArray("rules-dynamic");
+        Facts facts = new Facts();
+        facts.put("selected-rule", "step1_" + key);
+        Map<String, String> values = MotherMentorMotherChildUtils.values(form);
+        for (String dependency : Utils.getConditionKeys(rules.getJSONObject(1).getString("condition"))) {
+            facts.put(dependency, values.getOrDefault(dependency.substring("step1_".length()), ""));
+        }
+        return new RulesEngineFactory(context, null).getDynamicRelevance(facts, rules);
+    }
+
+    private static JSONObject field(JSONObject form, String key) {
+        return MotherMentorMotherChildUtils.field(form, key);
+    }
+
+    private static void set(JSONObject form, String key, String value) {
+        MotherMentorMotherChildUtils.put(form, key, value);
+    }
+
+    private static int index(JSONObject form, String key) throws Exception {
+        JSONArray fields = form.getJSONObject("step1").getJSONArray("fields");
+        for (int i = 0; i < fields.length(); i++) {
+            if (key.equals(fields.getJSONObject(i).getString("key"))) return i;
+        }
+        fail("Missing field " + key);
+        return -1;
+    }
+
+    private static String after(String key) {
+        return CHILD_ART_STARTED + "_after_" + key;
+    }
+}

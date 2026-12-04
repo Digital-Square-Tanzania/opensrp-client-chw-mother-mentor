@@ -24,6 +24,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils.TerminalOutcome;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultOverdue;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiConfirmation;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
@@ -63,13 +64,14 @@ public final class MotherMentorMotherResultEvent {
         private final int childNumber;
         private final boolean multiple;
         private final String childId;
+        private final String priorArtAnswer;
 
         PendingTest(String sampleSource, Stage stage, LocalDate testDate, boolean awaitingConfirmation) {
-            this(sampleSource, stage, testDate, awaitingConfirmation, 1, false, "");
+            this(sampleSource, stage, testDate, awaitingConfirmation, 1, false, "", "");
         }
 
         PendingTest(String sampleSource, Stage stage, LocalDate testDate, boolean awaitingConfirmation,
-                int childNumber, boolean multiple, String childId) {
+                int childNumber, boolean multiple, String childId, String priorArtAnswer) {
             this.sampleSource = sampleSource;
             this.childNumber = childNumber;
             this.multiple = multiple;
@@ -77,12 +79,14 @@ public final class MotherMentorMotherResultEvent {
             this.testDate = testDate;
             this.awaitingConfirmation = awaitingConfirmation;
             this.childId = childId;
+            this.priorArtAnswer = priorArtAnswer;
         }
 
         public int getChildNumber() { return childNumber; }
         public boolean hasSiblings() { return multiple; }
         public Stage getStage() { return stage; }
         public String getChildId() { return childId; }
+        public String getPriorArtAnswer() { return priorArtAnswer; }
         public LocalDate getTestDate() { return testDate; }
         public boolean isAwaitingConfirmation() { return awaitingConfirmation; }
         public String getState() { return awaitingConfirmation ? AWAITING_CONFIRM : AWAITING_RESULT; }
@@ -110,10 +114,17 @@ public final class MotherMentorMotherResultEvent {
         private final LocalDate receivedDate;
         private final String confirmationDone;
         private final String confirmationResult;
+        private final String artAnswer;
 
         public Answers(String result, LocalDate receivedDate, String confirmationDone,
                 String confirmationResult) {
+            this(result, receivedDate, confirmationDone, confirmationResult, "");
+        }
+
+        public Answers(String result, LocalDate receivedDate, String confirmationDone,
+                String confirmationResult, String artAnswer) {
             this.result = result;
+            this.artAnswer = "positive".equals(result) ? MotherMentorChildArt.answer(artAnswer) : "";
             this.receivedDate = receivedDate;
             this.confirmationDone = "positive".equals(result) ? StringUtils.defaultString(confirmationDone) : "";
             this.confirmationResult = "yes".equals(this.confirmationDone)
@@ -121,12 +132,19 @@ public final class MotherMentorMotherResultEvent {
         }
 
         public String getResult() { return result; }
+        public String getArtAnswer() { return artAnswer; }
         public LocalDate getReceivedDate() { return receivedDate; }
         public String getConfirmationDone() { return confirmationDone; }
         public String getConfirmationResult() { return confirmationResult; }
 
         public boolean isValid(PendingTest sample, LocalDate day) {
             return isComplete(sample, observations(sample), day);
+        }
+
+        public boolean isArtComplete(PendingTest sample) {
+            return sample.awaitingConfirmation
+                    || !MotherMentorChildArt.requiresInitialAnswer(sample.priorArtAnswer, result)
+                    || !artAnswer.isEmpty();
         }
 
         public boolean closesFollowUp(PendingTest sample, LocalDate day) {
@@ -142,6 +160,7 @@ public final class MotherMentorMotherResultEvent {
             confirmationResult = "yes".equals(done) ? StringUtils.defaultString(result) : "";
             this.result = "no".equals(done) ? "pending" : confirmationResult;
             this.receivedDate = receivedDate;
+            artAnswer = "";
         }
 
         private Map<String, String> observations(PendingTest sample) {
@@ -154,6 +173,9 @@ public final class MotherMentorMotherResultEvent {
                 values.put(MTOTO_CONFIRMATORY_RESULT, legacy ? result : confirmationResult);
             } else {
                 values.put(MTOTO_RECEIVED_RESULT, result);
+                if (MotherMentorChildArt.requiresInitialAnswer(sample.priorArtAnswer, result)) {
+                    values.put(CHILD_ART_STARTED, artAnswer);
+                }
                 values.put(MTOTO_CONFIRMATORY_TEST_DONE, confirmationDone);
                 values.put(MTOTO_CONFIRMATORY_RESULT, confirmationResult);
             }
@@ -205,10 +227,10 @@ public final class MotherMentorMotherResultEvent {
         String done = values.get(MTOTO_CONFIRMATORY_TEST_DONE);
         Answers answers = sample.awaitingConfirmation
                 ? Answers.confirmation(StringUtils.defaultIfBlank(done, "yes"), result, receipt)
-                : new Answers(result, receipt, done, values.get(MTOTO_CONFIRMATORY_RESULT));
+                : new Answers(result, receipt, done, values.get(MTOTO_CONFIRMATORY_RESULT), values.get(CHILD_ART_STARTED));
         String childId = StringUtils.defaultIfBlank(values.get(MAMA_HEI_SAMPLE_CHILD_ID), sample.childId);
         PendingTest recordedSample = new PendingTest(sample.sampleSource, sample.stage, sample.testDate,
-                sample.awaitingConfirmation, sample.childNumber, sample.multiple, childId);
+                sample.awaitingConfirmation, sample.childNumber, sample.multiple, childId, sample.priorArtAnswer);
         return new Entry(recordedSample, evidence.getVisitId(), answers, day, recordedAt,
                 event.optLong(EVENT_VERSION), event.optString("eventId"), "true".equals(values.get(CORRECTED)));
     }
@@ -348,7 +370,10 @@ public final class MotherMentorMotherResultEvent {
             if (previous == null || previous.revision != expectedRevision) return false;
             PendingTest sample = previous.sample;
             Map<String, String> answers = form.apply(sample);
-            if (!isComplete(sample, answers, day)
+            if ((!sample.awaitingConfirmation
+                    && MotherMentorChildArt.requiresInitialAnswer(sample.priorArtAnswer, answers.get(MTOTO_RECEIVED_RESULT))
+                    && MotherMentorChildArt.answer(answers.get(CHILD_ART_STARTED)).isEmpty())
+                    || !isComplete(sample, answers, day)
                     || confirmsPositive(sample, answers, day) && needsChildIdentity(db, motherId, sample)) return false;
             persist(db, motherId, previous, answers, day);
             db.setTransactionSuccessful();
@@ -387,7 +412,12 @@ public final class MotherMentorMotherResultEvent {
         observe(event, MTOTO_RUFAA_STATE_BEFORE, sample.getState());
         observe(event, MTOTO_RESULT_RECEIVED_DATE, answers.get(MTOTO_RESULT_RECEIVED_DATE));
         observe(event, CORRECTED, previous.isRecorded() ? "true" : "");
-        if (!sample.awaitingConfirmation) observe(event, MTOTO_RECEIVED_RESULT, answers.get(MTOTO_RECEIVED_RESULT));
+        if (!sample.awaitingConfirmation) {
+            observe(event, MTOTO_RECEIVED_RESULT, answers.get(MTOTO_RECEIVED_RESULT));
+            if (MotherMentorChildArt.requiresInitialAnswer(sample.priorArtAnswer, answers.get(MTOTO_RECEIVED_RESULT))) {
+                observe(event, CHILD_ART_STARTED, MotherMentorChildArt.answer(answers.get(CHILD_ART_STARTED)));
+            }
+        }
         if (sample.awaitingConfirmation || "positive".equals(answers.get(MTOTO_RECEIVED_RESULT))) {
             String done = answers.get(MTOTO_CONFIRMATORY_TEST_DONE);
             observe(event, MTOTO_CONFIRMATORY_TEST_DONE, done);

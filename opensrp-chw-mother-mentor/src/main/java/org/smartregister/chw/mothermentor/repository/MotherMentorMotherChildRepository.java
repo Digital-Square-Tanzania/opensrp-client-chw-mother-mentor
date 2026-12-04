@@ -16,6 +16,7 @@ import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
@@ -271,6 +272,7 @@ public final class MotherMentorMotherChildRepository {
                 applyChild(past, item.values, item.date);
                 state.hasBreastfeedingHistory |= past.hasBreastfeedingHistory;
                 state.knownPerformed.putAll(past.tests);
+                state.recordArt(past.getArtAnswer());
             } else if (item.child) applyChild(state, item.values, item.date);
             else if (MotherMentorMotherResultEvent.EVENT_TYPE.equals(item.visit.getVisitType())) {
                 String source = MotherMentorMotherResultEvent.sampleSource(item.values);
@@ -396,6 +398,7 @@ public final class MotherMentorMotherChildRepository {
                 State lifetime = new State(dob);
                 for (Evidence item : childVisits) applyChild(lifetime, item.values, item.date);
                 shared.hasBreastfeedingHistory |= lifetime.hasBreastfeedingHistory;
+                shared.recordArt(lifetime.getArtAnswer());
                 for (Map.Entry<Stage, TestRecord> item : lifetime.tests.entrySet()) {
                     TestRecord current = shared.tests.get(item.getKey());
                     if (current == null || current.getServiceDate() != null && item.getValue().getServiceDate() != null
@@ -578,6 +581,7 @@ public final class MotherMentorMotherChildRepository {
         if (!MotherMentorMotherChildUtils.isRoutineAssessmentComplete(values, date,
                 state.hasBreastfeedingHistory())) return;
         if ("alive".equals(values.get(DBConstants.KEY.MAMA_CHILD_STATUS))) {
+            state.recordArt(values.get(DBConstants.KEY.CHILD_ART_STARTED));
             applyBirthAssessment(state, values, dob, date, sourceId);
         }
         if (dob != null) state.childDob = dob;
@@ -652,6 +656,7 @@ public final class MotherMentorMotherChildRepository {
         MotherMentorMotherResultEvent.Entry entry = MotherMentorMotherResultEvent.readEntry(item.visit, pending, values, day);
         state.resultHistory.add(entry);
         if (state.terminalDate != null) return;
+        state.recordArt(entry.getAnswers().getArtAnswer());
         boolean confirmed = "positive".equals(result.confirmation);
         LocalDate received = pending.isAwaitingConfirmation() ? state.tests.get(stage).getReceivedDate()
                 : entry.getAnswers().getReceivedDate();
@@ -668,6 +673,9 @@ public final class MotherMentorMotherChildRepository {
         if (MotherMentorChildEidResultEvent.STANDALONE.equals(values.get(DBConstants.KEY.CHILD_EID_RESULT_ENTRY))) {
             MotherMentorChildEidReturnVisit.Result result =
                     MotherMentorChildEidReturnVisit.evaluateStandalone(values, date);
+            if (result != null && "positive".equals(values.get(DBConstants.KEY.MTOTO_RECEIVED_RESULT))) {
+                state.recordArt(values.get(DBConstants.KEY.CHILD_ART_STARTED));
+            }
             if (result != null && MotherMentorChildEidReturnVisit.matchesPending(state.tests.get(result.stage),
                     values.get(DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE))) {
                 recordChildResult(state, result, values, date);
@@ -698,13 +706,15 @@ public final class MotherMentorMotherChildRepository {
             if (MotherMentorChildEidReturnVisit.applies(values)) {
                 MotherMentorChildEidReturnVisit.Result result = MotherMentorChildEidReturnVisit.evaluate(
                         values, state.childDob, date, state.getSamplingHistory(), before);
-                if (result != null && result.stage != null) {
-                    recordChildResult(state, result, values, date);
+                if (result != null) {
+                    state.recordArt(values.get(DBConstants.KEY.CHILD_ART_STARTED));
+                    if (result.stage != null) recordChildResult(state, result, values, date);
                 }
                 return;
             }
             if (!MotherMentorChildEidHeiUtils.isComplete(values, state.childDob, date,
                     state.getSamplingHistory(), before)) return;
+            state.recordArt(values.get(DBConstants.KEY.CHILD_ART_STARTED));
         } else if (!org.smartregister.chw.mothermentor.util.MotherMentorChildEidFollowUpVisitUtils
                 .isComplete(values, true)) return;
         // Existing EID results-returned means availability, never positive confirmation.
@@ -815,6 +825,7 @@ public final class MotherMentorMotherChildRepository {
         private String originalStatus = "";
         private String childBaseEntityId = "";
         private String childStatus = "";
+        private String artAnswer = "";
         private String breastfeedingStatus = "";
         private boolean hasBreastfeedingHistory;
         private LocalDate recordedDelivery;
@@ -843,6 +854,11 @@ public final class MotherMentorMotherChildRepository {
         public String getTracingClosedStatus() { return tracingClosedStatus; }
         public String getChildBaseEntityId() { return childBaseEntityId; }
         public String getChildStatus() { return childStatus; }
+        public String getArtAnswer() { return artAnswer; }
+
+        private void recordArt(String answer) {
+            artAnswer = MotherMentorChildArt.replay(artAnswer, answer);
+        }
         public String getBreastfeedingStatus() { return breastfeedingStatus; }
         /** Whether this child has a recorded breastfeeding or cessation answer. */
         public boolean hasBreastfeedingHistory() { return hasBreastfeedingHistory; }
@@ -892,7 +908,7 @@ public final class MotherMentorMotherChildRepository {
             if (stage == Stage.EIGHTEEN_MONTHS && !"positive".equals(test.getResult())) return null;
             return new MotherMentorMotherResultEvent.PendingTest(source, stage, test.getDate(),
                     "positive".equals(test.getResult()), number, siblings > 1,
-                    motherTestChildren.getOrDefault(source, ""));
+                    motherTestChildren.getOrDefault(source, ""), artAnswer);
         }
 
         private void trackMotherTest(Stage stage, TestRecord previous, String source) {

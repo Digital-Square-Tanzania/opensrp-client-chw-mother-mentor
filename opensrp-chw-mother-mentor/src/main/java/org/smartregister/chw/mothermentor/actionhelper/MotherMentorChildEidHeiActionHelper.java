@@ -17,6 +17,7 @@ import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUi;
@@ -42,6 +43,7 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
     private MotherMentorMotherChildRepository.State clinicalState;
     private MotherMentorChildEidRepository.State episode;
     private boolean savedReturnFlow;
+    private String savedArtAnswer;
 
     public MotherMentorChildEidHeiActionHelper(MemberObject member, Runnable onHeiChanged) {
         this(member, null, onHeiChanged);
@@ -71,7 +73,10 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
         clinicalState = null;
         episode = null;
         savedReturnFlow = false;
+        savedArtAnswer = "";
         if (details == null) return;
+        List<VisitDetail> art = details.get(DBConstants.KEY.CHILD_ART_STARTED);
+        if (art != null && !art.isEmpty()) savedArtAnswer = art.get(0).getDetails();
         List<VisitDetail> flow = details.get(DBConstants.KEY.MTOTO_RETURN_FLOW);
         savedReturnFlow = flow != null && !flow.isEmpty() && "1".equals(flow.get(0).getDetails());
         List<VisitDetail> previousStates = details.get(DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE);
@@ -188,6 +193,13 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
             }
             prepareWeaning(form, clinical.getChildEidWeaningDate());
             MotherMentorChildEidHeiUi.prepare(form, context);
+            List<MotherMentorChildArt.Question> artQuestions = MotherMentorChildArt.eidQuestions(clinical.getArtAnswer());
+            if (prefill) {
+                MotherMentorChildArt.prepareVisit(form, context, artQuestions, state != null && state.isDirectEnrollment(),
+                        savedArtAnswer);
+            } else {
+                MotherMentorChildArt.captureVisit(form, artQuestions);
+            }
             return form.toString();
         } catch (Exception e) {
             Timber.e(e, "Unable to prepare the Child EID HEI assessment");
@@ -221,6 +233,9 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
             MotherMentorMotherChildRepository.State clinical = clinical();
             if (!MotherMentorChildEidHeiUtils.isBreastfeedingComplete(values, clinical.getChildDob(),
                     getServiceDate(), clinical.hasBreastfeedingHistory())) {
+                return BaseMotherMentorVisitAction.Status.PENDING;
+            }
+            if (!MotherMentorChildArt.captureVisit(payload, MotherMentorChildArt.eidQuestions(clinical.getArtAnswer()))) {
                 return BaseMotherMentorVisitAction.Status.PENDING;
             }
             if (MotherMentorChildEidReturnVisit.requiresReceivedDate(values)

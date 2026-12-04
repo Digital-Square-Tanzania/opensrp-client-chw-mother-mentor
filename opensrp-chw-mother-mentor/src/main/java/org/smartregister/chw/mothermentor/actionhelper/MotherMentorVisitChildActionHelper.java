@@ -10,6 +10,7 @@ import org.smartregister.chw.mothermentor.R;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository.State;
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildFeeding;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
@@ -34,6 +35,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
     private final int number;
     private State child;
     private Map<String, String> candidates;
+    private List<MotherMentorChildArt.Question> artQuestions;
 
     public MotherMentorVisitChildActionHelper(MotherMentorVisitTypeActionHelper entryHelper,
             Runnable onChildChanged, int number) {
@@ -103,6 +105,8 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
                 earliestDeathDate(form, assessment), assessment);
         MotherMentorChildFeeding.prepare(form, assessment);
         MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
+        artQuestions = MotherMentorChildArt.motherQuestions(child.getArtAnswer(), child.getPendingMotherTests());
+        MotherMentorChildArt.prepareVisit(form, context, artQuestions, false, answers.get(CHILD_ART_STARTED));
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);
         if (entryHelper.canCarryWeaningDate(form) && cessation != null && child.getWeaningDate() != null) {
             MotherMentorMotherPregnancyUtils.showRecordedDate(
@@ -148,6 +152,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         entryHelper.normalizeChildAssessment(payload, child);
         MotherMentorChildFeeding.normalize(payload);
         MotherMentorAwaitedResults.normalize(payload, child.getPendingMotherTests());
+        MotherMentorChildArt.captureVisit(payload, artQuestions);
         try {
             payload.getJSONObject("step1").put("title", MotherMentorDeliveryChildren.label(context, number,
                     getValue(MotherMentorDeliveryChildren.SEX)));
@@ -177,6 +182,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
                         earliestDeathDate(payload, assessment), assessment);
         return completed(deathComplete && MotherMentorDeliveryChildren.validSex(values.get(MotherMentorDeliveryChildren.SEX))
                 && MotherMentorMotherChildUtils.applies(values)
+                && MotherMentorChildArt.captureVisit(payload, artQuestions)
                 && MotherMentorChildFeeding.isComplete(payload)
                 && entryHelper.isChildAssessmentComplete(payload, values, child)
                 && MotherMentorAwaitedResults.isComplete(child.getPendingMotherTests(), values,

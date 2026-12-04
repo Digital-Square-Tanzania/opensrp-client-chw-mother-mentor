@@ -18,6 +18,7 @@ import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
@@ -348,11 +349,15 @@ public final class MotherMentorChildEidRepository {
         for (Visit parent : state.visits) {
             if (pending.getParentSubmissionId().equals(MotherMentorChildEidDao.sourceIdentity(parent))) {
                 visit.setParentVisitID(parent.getVisitId());
-                state.acceptedResults.add(visit);
                 break;
             }
         }
         state.recordStrike(null, day, answers);
+        if (visit.getParentVisitID() != null || (state.isDirectEnrollment()
+                && pending.getParentSubmissionId().equals(state.getEnrollmentId())
+                && !MotherMentorChildArt.answer(answers.get(DBConstants.KEY.CHILD_ART_STARTED)).isEmpty())) {
+            state.acceptedResults.add(visit);
+        }
         applyResult(state, answers, state.clinical, day, result);
         updatePendingSample(state, visit, answers, pending.getState());
     }
