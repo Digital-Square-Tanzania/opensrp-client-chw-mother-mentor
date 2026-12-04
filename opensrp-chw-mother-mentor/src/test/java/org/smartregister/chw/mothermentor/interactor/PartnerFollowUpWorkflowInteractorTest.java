@@ -6,15 +6,18 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Application;
+import android.database.sqlite.SQLiteDatabase;
 import android.widget.TextView;
 
 import com.google.gson.Gson;
 
+import org.joda.time.LocalDate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
@@ -38,6 +41,7 @@ import org.smartregister.chw.mothermentor.domain.VisitDetail;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.VisitDetailsRepository;
 import org.smartregister.chw.mothermentor.util.AppExecutors;
+import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorJsonFormUtils;
@@ -48,6 +52,7 @@ import org.smartregister.chw.mothermentor.util.NCUtils;
 import org.smartregister.clientandeventmodel.Event;
 import org.smartregister.clientandeventmodel.Obs;
 import org.smartregister.repository.AllSharedPreferences;
+import org.smartregister.repository.Repository;
 import org.smartregister.util.FormUtils;
 
 import java.text.SimpleDateFormat;
@@ -68,6 +73,7 @@ public class PartnerFollowUpWorkflowInteractorTest {
     private VisitDetailsRepository detailsRepository;
     private TestInteractor interactor;
     private LinkedHashMap<String, BaseMotherMentorVisitAction> actions;
+    private SQLiteDatabase data;
 
     @Before
     public void setUp() throws Exception {
@@ -77,6 +83,20 @@ public class PartnerFollowUpWorkflowInteractorTest {
         when(library.context()).thenReturn(context);
         when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
         when(library.getSaveDateFormat()).thenReturn("yyyy-MM-dd");
+        data = SQLiteDatabase.create(null);
+        data.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, formSubmissionId TEXT, json TEXT)");
+        String enrollment = new JSONObject()
+                .put(DBConstants.KEY.EVENT_FORM_SUBMISSION_ID, "test-partner-enrollment")
+                .put(DBConstants.KEY.EVENT_DATE_TIMESTAMP, "2025-01-01T08:00:00.000+03:00")
+                .put("version", 1).toString();
+        data.execSQL("INSERT INTO event VALUES (?, ?, ?, ?)", new Object[] {
+                "partner", Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_PARTNER, "test-partner-enrollment", enrollment});
+        net.zetetic.database.sqlcipher.SQLiteDatabase db = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
+        when(db.rawQuery(anyString(), nullable(String[].class)))
+                .thenAnswer(call -> data.rawQuery(call.getArgument(0), call.getArgument(1)));
+        Repository repository = mock(Repository.class);
+        when(repository.getReadableDatabase()).thenReturn(db);
+        when(library.getRepository()).thenReturn(repository);
         when(context.applicationContext()).thenReturn(RuntimeEnvironment.application);
         detailsRepository = mock(VisitDetailsRepository.class);
         when(detailsRepository.getVisits(anyString())).thenReturn(Collections.emptyList());
@@ -97,6 +117,7 @@ public class PartnerFollowUpWorkflowInteractorTest {
 
     @After
     public void tearDown() {
+        data.close();
         ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", previousLibrary);
         ReflectionHelpers.setStaticField(FormUtils.class, "instance", previousForms);
     }
@@ -155,11 +176,15 @@ public class PartnerFollowUpWorkflowInteractorTest {
         assertStatus("mothermentor_partner_follow_up_status", false);
         answer("mothermentor_partner_follow_up_status", DBConstants.KEY.FOLLOW_UP_MOVED_AREA, "Test ward");
         assertEquals("Test ward", observation(aggregateNativeEvent(), DBConstants.KEY.FOLLOW_UP_MOVED_AREA));
-        for (String reason : new String[] {"travelled", "deceased"}) {
-            answer("mothermentor_partner_follow_up_status", "partner_not_found_reason", reason);
-            assertStatus("mothermentor_partner_follow_up_status", true);
-            assertEquals("", value("mothermentor_partner_follow_up_status", "partner_not_found_reason_other"));
-        }
+        answer("mothermentor_partner_follow_up_status", "partner_not_found_reason", "travelled");
+        assertStatus("mothermentor_partner_follow_up_status", true);
+        assertEquals("", value("mothermentor_partner_follow_up_status", "partner_not_found_reason_other"));
+        answer("mothermentor_partner_follow_up_status", "partner_not_found_reason", "deceased");
+        assertStatus("mothermentor_partner_follow_up_status", false);
+        answer("mothermentor_partner_follow_up_status", DBConstants.KEY.MOTHERMENTOR_DEATH_DATE,
+                LocalDate.now().minusDays(1).toString("dd-MM-yyyy"));
+        assertStatus("mothermentor_partner_follow_up_status", true);
+        assertEquals("", value("mothermentor_partner_follow_up_status", "partner_not_found_reason_other"));
         assertEquals("deceased", observation(interactor.event(), DBConstants.KEY.PARTNER_FOLLOW_UP_END));
         answer("mothermentor_partner_follow_up_status", "comments", "");
         assertVisitCanBeSubmitted(true);
