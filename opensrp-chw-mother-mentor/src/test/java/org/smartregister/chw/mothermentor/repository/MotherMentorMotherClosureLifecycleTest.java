@@ -284,7 +284,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertEquals(Stage.SIX_WEEKS, pending.getSample().getStage());
         assertFalse(pending.isRecorded());
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("positive", today.minusDays(1), "yes", "positive")));
+                new Answers("positive", null, "yes", "positive", "no")));
         assertEquals("1", column(IS_CLOSED));
         assertEquals(today.toString(), column(MAMA_TAREHE_YA_KUFUNGWA));
         Entry recorded = MotherMentorMotherResultEvent.visible(db, "mother", today).get(0);
@@ -296,7 +296,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", recorded.getId(), recorded.getRevision(),
                 new Answers("negative", today, "yes", "positive")));
         assertFalse(MotherMentorMotherResultEvent.save(db, "mother", recorded.getId(), recorded.getRevision(),
-                new Answers("positive", today, "yes", "positive")));
+                new Answers("positive", null, "yes", "positive", "no")));
         assertEquals("0", column(IS_CLOSED));
         assertEquals(1, count("visits"));
         assertEquals(1, count("event"));
@@ -319,9 +319,9 @@ public class MotherMentorMotherClosureLifecycleTest {
         Entry pending = MotherMentorMotherResultEvent.visible(db, "mother", today).get(0);
         String id = pending.getId();
         assertFalse(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("positive", today, "yes", "")));
+                new Answers("positive", null, "yes", "", "no")));
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("positive", today, "no", "")));
+                new Answers("positive", null, "no", "", "no")));
         assertEquals("0", column(IS_CLOSED));
         Entry confirmation = MotherMentorMotherResultEvent.visible(db, "mother", today.plusDays(1)).get(0);
         assertTrue(confirmation.getSample().isAwaitingConfirmation());
@@ -329,7 +329,7 @@ public class MotherMentorMotherClosureLifecycleTest {
 
         Entry recorded = MotherMentorMotherResultEvent.history(db, "mother", today).get(0);
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", recorded.getId(), recorded.getRevision(),
-                new Answers("positive", today, "yes", "negative")));
+                new Answers("positive", null, "yes", "negative", "no")));
         MotherMentorMotherChildRepository.State state =
                 MotherMentorMotherChildRepository.getState(db, "mother", null);
         assertEquals("positive", state.getTests().get(Stage.SIX_WEEKS).getResult());
@@ -341,13 +341,12 @@ public class MotherMentorMotherClosureLifecycleTest {
     public void separateConfirmationKeepsItsOwnDatesAndDoesNotReplaceScreeningInHistory() throws Exception {
         LocalDate today = LocalDate.now();
         LocalDate sampleDate = today.minusDays(3);
-        LocalDate screeningReceipt = today.minusDays(2);
         setupPendingProfileTest(sampleDate);
         stubResultEventWrites();
 
         Entry pending = MotherMentorMotherResultEvent.visible(db, "mother", today).get(0);
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", pending.getId(), pending.getRevision(),
-                new Answers("positive", screeningReceipt, "no", "")));
+                new Answers("positive", null, "no", "", "no")));
 
         List<Entry> queue = MotherMentorMotherResultEvent.visible(db, "mother", today);
         assertEquals(2, queue.size());
