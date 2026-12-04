@@ -154,6 +154,25 @@ public final class MotherMentorChildEidRepository {
         return state(db, childId, excludedVisitId, assessmentDate, null);
     }
 
+    static List<Visit> unlinkedNegativeHistory(SQLiteDatabase db, String childId, LocalDate day) {
+        Set<String> episodesWithNegativeResults = new LinkedHashSet<>();
+        for (Visit visit : MotherMentorChildEidResultEvent.standaloneEvents(db, childId, day)) {
+            Map<String, String> answers = MotherMentorChildEidResultEvent.answers(MotherMentorChildEidDao.json(visit));
+            if (isNegativeScreening(answers)) {
+                episodesWithNegativeResults.add(value(answers, DBConstants.KEY.MTOTO_ENROLLMENT_ID));
+            }
+        }
+        List<Visit> history = new ArrayList<>();
+        if (episodesWithNegativeResults.isEmpty()) return history;
+        // Replay durable events so a result already saved by an older build appears on reopen.
+        for (MotherMentorChildEidDao.Enrollment episode : MotherMentorChildEidDao.enrollmentHistory(db, childId, day)) {
+            if (!episodesWithNegativeResults.contains(episode.id)) continue;
+            Visit result = state(db, childId, null, day, null, episode).unlinkedNegativeResult;
+            if (result != null) history.add(result);
+        }
+        return history;
+    }
+
     public static State getStateBeforeVisit(SQLiteDatabase db, String childId, String visitId) {
         Visit before = MotherMentorChildEidDao.findVisit(db, visitId);
         if (before == null || !childId.equals(before.getBaseEntityId())
@@ -353,13 +372,21 @@ public final class MotherMentorChildEidRepository {
             }
         }
         state.recordStrike(null, day, answers);
-        if (visit.getParentVisitID() != null || (state.isDirectEnrollment()
-                && pending.getParentSubmissionId().equals(state.getEnrollmentId())
+        boolean fromDirectEnrollment = state.isDirectEnrollment()
+                && pending.getParentSubmissionId().equals(state.getEnrollmentId());
+        if (visit.getParentVisitID() != null || (fromDirectEnrollment
                 && !MotherMentorChildArt.answer(answers.get(DBConstants.KEY.CHILD_ART_STARTED)).isEmpty())) {
             state.acceptedResults.add(visit);
+        } else if (fromDirectEnrollment && isNegativeScreening(answers)) {
+            state.unlinkedNegativeResult = visit;
         }
         applyResult(state, answers, state.clinical, day, result);
         updatePendingSample(state, visit, answers, pending.getState());
+    }
+
+    private static boolean isNegativeScreening(Map<String, String> answers) {
+        return MotherMentorChildEidReturnVisit.AWAITING_RESULT.equals(value(answers, DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE))
+                && "negative".equals(value(answers, DBConstants.KEY.MTOTO_RECEIVED_RESULT));
     }
 
     /** Uses the same state machine for the unsaved confirmation and finalized visits. */
@@ -872,6 +899,7 @@ public final class MotherMentorChildEidRepository {
 
     public static final class State {
         private final List<Visit> acceptedResults = new ArrayList<>();
+        private Visit unlinkedNegativeResult;
         private MotherMentorChildEidResultEvent.PendingSample pendingSample;
         private final String childId;
         private final Map<String, String> enrollment;

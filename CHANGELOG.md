@@ -20,6 +20,10 @@ Android version code.
 
 ### Changed
 
+- Read accepted standalone Negative Child EID screening results from saved
+  enrollment episodes for History. Set the recovery coordinate to
+  `1.0.0-UCSW-429-BETA16-SNAPSHOT` (code 81).
+  [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
 - Keep older unscoped household strikes outside the active episode when their
   recorded visit day predates enrollment.
   [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)

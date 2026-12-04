@@ -449,6 +449,13 @@ public final class MotherMentorChildEidResultEvent {
         return visits;
     }
 
+    /** Results of enrollment samples without an ordinary follow-up card to attach them to. */
+    public static List<Visit> unlinkedResultHistory(SQLiteDatabase db, String childId, LocalDate day) {
+        List<Visit> visits = unlinkedArtHistory(db, childId, day);
+        visits.addAll(MotherMentorChildEidRepository.unlinkedNegativeHistory(db, childId, day));
+        return visits;
+    }
+
     static void projectStandalone(SQLiteDatabase db, String childId, List<Visit> accepted) {
         if (!MotherMentorChildEidDao.hasTable(db, VisitRepository.VISIT_TABLE)
                 || !MotherMentorChildEidDao.hasTable(db, VisitDetailsRepository.VISIT_DETAILS_TABLE)) return;
