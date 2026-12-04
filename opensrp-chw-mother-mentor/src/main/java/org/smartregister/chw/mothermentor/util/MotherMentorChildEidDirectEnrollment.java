@@ -62,8 +62,7 @@ public final class MotherMentorChildEidDirectEnrollment {
                 .put("options", new JSONArray()
                         .put(option("yes", context.getString(R.string.mothermentor_answer_yes)))
                         .put(option("no", context.getString(R.string.mothermentor_answer_no))))
-                .put("v_required", constraint("true", context.getString(R.string.mothermentor_eid_direct_required)))
-                .put("relevance", answer("step1:" + HEI_REGISTERED, "yes")));
+                .put("v_required", constraint("true", context.getString(R.string.mothermentor_eid_direct_required))));
         // The wizard clears hidden fields. Distinct draft keys also keep both masks out of the event.
         registration.put(heiField(context, STANDARD_HEI, "##-##-####-######-C##", "0000000000000000",
                 HEI_PATTERN, R.string.mothermentor_eid_direct_hei_invalid)
@@ -155,15 +154,17 @@ public final class MotherMentorChildEidDirectEnrollment {
         String childId = value(child, BASE_ENTITY_ID);
         Map<String, String> answers = MotherMentorMotherChildUtils.values(form);
         String registered = value(answers, HEI_REGISTERED);
+        String known = value(answers, CTC_KNOWN);
         String caregiver = value(answers, MTOTO_CAREGIVER_NAME);
         String relationship = value(answers, MTOTO_CAREGIVER_RELATIONSHIP);
         String phone = value(answers, MTOTO_CAREGIVER_PHONE);
-        if (!Arrays.asList("yes", "no").contains(registered) || caregiver.isEmpty()
+        if (!Arrays.asList("yes", "no").contains(registered) || !Arrays.asList("yes", "no").contains(known)
+                || caregiver.isEmpty()
                 || relationshipLabel(relationship) == 0) throw error(context, R.string.mothermentor_eid_direct_required);
         if (!phone.isEmpty() && !phone.matches("[0-9]{10}")) {
             throw error(context, R.string.mothermentor_eid_direct_phone_invalid);
         }
-        String hei = "yes".equals(registered) ? enrollmentHeiNumber(context, db, childId, answers) : "";
+        String hei = "yes".equals(registered) ? enrollmentHeiNumber(context, db, childId, known, answers) : "";
         String feeding = value(answers, BREASTFEEDING_STATUS);
         LocalDate weaning = "stop_breast_feeding".equals(feeding)
                 ? MotherMentorHeiSchedule.parseDate(value(answers, WEANING_DATE)) : null;
@@ -248,21 +249,17 @@ public final class MotherMentorChildEidDirectEnrollment {
     }
 
     private static String enrollmentHeiNumber(Context context, SQLiteDatabase db, String childId,
-            Map<String, String> answers) {
-        String known = value(answers, CTC_KNOWN);
+            String known, Map<String, String> answers) {
         if ("yes".equals(known)) {
             String number = normalizeHeiNumber(value(answers, STANDARD_HEI));
             validateHeiNumber(context, db, childId, number);
             return number;
         }
-        if ("no".equals(known)) {
-            String number = value(answers, NM_HEI);
-            if (EMPTY_NM_HEI_NUMBER.equals(number)) return "";
-            validateHeiNumber(context, db, childId, number, NM_HEI_PATTERN,
-                    R.string.mothermentor_eid_direct_hei_nm_invalid);
-            return number;
-        }
-        throw error(context, R.string.mothermentor_eid_direct_required);
+        String number = value(answers, NM_HEI);
+        if (EMPTY_NM_HEI_NUMBER.equals(number)) return "";
+        validateHeiNumber(context, db, childId, number, NM_HEI_PATTERN,
+                R.string.mothermentor_eid_direct_hei_nm_invalid);
+        return number;
     }
 
     public static void validateHeiNumber(Context context, SQLiteDatabase db, String childId, String value) {

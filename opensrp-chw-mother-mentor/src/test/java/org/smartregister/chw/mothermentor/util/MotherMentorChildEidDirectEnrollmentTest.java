@@ -208,7 +208,7 @@ public class MotherMentorChildEidDirectEnrollmentTest {
     }
 
     @Test
-    public void registeredEnrollmentRequiresTheChoiceAndRejectsWrongFormats() throws Exception {
+    public void directEnrollmentRequiresTheChoiceAndRejectsWrongFormats() throws Exception {
         Map<String, String> child = child(day.minusWeeks(10));
         JSONObject form = prepare(child, "");
         MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "");
@@ -226,6 +226,9 @@ public class MotherMentorChildEidDirectEnrollmentTest {
 
         MotherMentorMotherChildUtils.put(form, HEI_REGISTERED, "no");
         MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "");
+        assertEquals(context.getString(R.string.mothermentor_eid_direct_required),
+                assertThrows(IllegalArgumentException.class, () -> save(form, child, null)).getMessage());
+        MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "no");
         save(form, child, null);
         assertEquals("", MotherMentorMotherChildUtils.values(form).get(HEI_NUMBER));
     }
@@ -289,9 +292,15 @@ public class MotherMentorChildEidDirectEnrollmentTest {
         assertTrue(question.getJSONObject("v_required").getBoolean("value"));
         JsonFormActivity activity = nativeActivity(form);
         MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "");
-        assertTrue(relevant(activity, form, CTC_KNOWN));
+        assertFalse(question.has("relevance"));
         assertFalse(relevant(activity, form, STANDARD_HEI));
         assertFalse(relevant(activity, form, NM_HEI));
+        MotherMentorMotherChildUtils.put(form, HEI_REGISTERED, "no");
+        MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "no");
+        assertTrue(relevant(activity, form, "hei_toaster_info"));
+        assertFalse(relevant(activity, form, STANDARD_HEI));
+        assertFalse(relevant(activity, form, NM_HEI));
+        MotherMentorMotherChildUtils.put(form, HEI_REGISTERED, "yes");
 
         MaskedEditText standard = enrollInput(form, STANDARD_HEI);
         MaskedEditText nm = enrollInput(form, NM_HEI);
@@ -306,6 +315,8 @@ public class MotherMentorChildEidDirectEnrollmentTest {
         standard.setText("0102030000020101");
         assertEquals(STANDARD_NUMBER, standard.getText().toString());
         MotherMentorMotherChildUtils.put(form, STANDARD_HEI, STANDARD_NUMBER);
+        standard.setText("01020");
+        assertEquals("01020", standard.getRawText());
 
         MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "no");
         assertFalse(relevant(activity, form, STANDARD_HEI));
@@ -317,6 +328,7 @@ public class MotherMentorChildEidDirectEnrollmentTest {
         assertEquals(NM_NUMBER, nm.getText().toString());
         assertTrue(MaskEditTextFactory.validate(null, nm).isValid());
         nm.setText("0102030000010");
+        assertEquals("0102030000010", nm.getRawText());
         assertFalse(MaskEditTextFactory.validate(null, nm).isValid());
         MotherMentorMotherChildUtils.put(form, NM_HEI, NM_NUMBER);
 
