@@ -413,14 +413,14 @@ public class MotherMentorChildEidEntryRepositoryTest {
         }
     }
 
-    @Test public void registerFlagsPendingResultsOnlyAfterEachStagesLimit() {
+    @Test public void registerKeepsOldPendingResultsInTheAwaitingResultState() {
         eidRow("child", 0);
         for (String[] test : new String[][] {
                 {"at_birth", "7"}, {"wiki6", "14"}, {"nine_months", "14"}, {"miezi15", "14"},
                 {"eighteen_months", "0"}, {"unknown", "0"}}) {
             int limit = Integer.parseInt(test[1]);
             assertEquals("awaiting_result", registerResultState(test[0], limit, "awaiting_result"));
-            assertEquals(limit == 0 ? "awaiting_result" : "results_overdue",
+            assertEquals("awaiting_result",
                     registerResultState(test[0], limit == 0 ? 60 : limit + 1, "awaiting_result"));
         }
         assertEquals("none", registerResultState("wiki6", 20, "none"));

@@ -237,15 +237,8 @@ public class MotherMentorMotherExitActionFlowTest {
                     MAMA_HEI_TEST_DATE, DAY.toString());
             assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
             answer(child, MAMA_HEI_TEST_RESULT, "negative");
-            assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
-            answer(child, MAMA_HEI_TEST_RECEIVED_DATE, DAY.minusDays(1).toString());
-            assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
-            answer(child, MAMA_HEI_TEST_RECEIVED_DATE, DAY.plusDays(1).toString());
-            assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
-            answer(child, MAMA_HEI_TEST_RECEIVED_DATE, DAY.toString());
             assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, child.getActionStatus());
             answer(child, MAMA_HEI_TEST_RESULT, "pending");
-            assertEquals("", value(child, MAMA_HEI_TEST_RECEIVED_DATE));
             assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, child.getActionStatus());
             assertEquals(7, visible(actions));
             answer(entry(actions), ATTENDANCE_TYPE, "new");
@@ -275,7 +268,7 @@ public class MotherMentorMotherExitActionFlowTest {
 
         answer(child, MAMA_CHILD_STATUS, "alive", MAMA_BREASTFEEDING_STATUS, "breastfeeding",
                 MAMA_BIRTH_TEST_DONE, "yes", MAMA_BIRTH_TEST_DATE, birth.toString(),
-                MAMA_BIRTH_TEST_RESULT, "positive", MAMA_BIRTH_TEST_RECEIVED_DATE, DAY.toString());
+                MAMA_BIRTH_TEST_RESULT, "positive");
         assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
         answer(child, MAMA_BIRTH_TEST_CONFIRMATION_DONE, "yes");
         assertEquals(BaseMotherMentorVisitAction.Status.PENDING, child.getActionStatus());
@@ -293,15 +286,14 @@ public class MotherMentorMotherExitActionFlowTest {
         org.json.JSONArray observations = new JSONObject(saved.getJson()).getJSONArray("obs");
         Map<String, String> recorded = MotherMentorVisitCompletion.observationValues(observations);
         for (String key : new String[] {ATTENDANCE_TYPE, VISIT_PREGNANCY_STATUS,
-                MAMA_TAREHE_KUJIFUNGUA, childKey(MAMA_CHILD_STATUS), childKey(MAMA_BIRTH_TEST_RESULT),
-                childKey(MAMA_BIRTH_TEST_RECEIVED_DATE)}) {
+                MAMA_TAREHE_KUJIFUNGUA, childKey(MAMA_CHILD_STATUS), childKey(MAMA_BIRTH_TEST_RESULT)}) {
             int count = 0;
             for (int i = 0; i < observations.length(); i++) {
                 if (key.equals(observations.getJSONObject(i).optString("fieldCode"))) count++;
             }
             assertEquals(key, 1, count);
         }
-        assertEquals(DAY.toString(), recorded.get(childKey(MAMA_BIRTH_TEST_RECEIVED_DATE)));
+        assertFalse(recorded.containsKey(childKey(MAMA_BIRTH_TEST_RECEIVED_DATE)));
         assertTrue(MotherMentorVisitCompletion.isComplete(observations));
         assertEquals(VisitOutcome.CHILD_CONFIRMED_POSITIVE,
                 MotherMentorMotherClosureRepository.outcome(recorded));

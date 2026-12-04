@@ -23,6 +23,7 @@ import org.robolectric.annotation.Config;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure.VisitOutcome;
+import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -203,7 +204,7 @@ public class MotherMentorMotherClosureLifecycleTest {
     }
 
     @Test
-    public void sameDayBirthResultReplaysAfterItsSampleVisitWithALegacyLocalTimestamp() throws Exception {
+    public void sameDayBirthResultReplaysAndKeepsAnExistingReceiptOnCorrection() throws Exception {
         LocalDate today = LocalDate.now();
         LocalDate birthSample = today.minusDays(42);
         String episode = setupPostpartumEnrollment(birthSample);
@@ -223,9 +224,8 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertEquals(2, before.size());
         Entry birth = before.get(0);
         assertEquals(Stage.AT_BIRTH, birth.getSample().getStage());
-        LocalDate receipt = today.minusDays(2);
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", birth.getId(), birth.getRevision(),
-                new Answers("negative", receipt, "", "")));
+                new Answers("negative", null, "", "")));
 
         List<Entry> after = MotherMentorMotherResultEvent.visible(db, "mother", today);
         assertEquals(2, after.size());
@@ -234,18 +234,38 @@ public class MotherMentorMotherClosureLifecycleTest {
         Entry recorded = after.get(1);
         assertEquals(Stage.AT_BIRTH, recorded.getSample().getStage());
         assertEquals(birthSample, recorded.getSample().getTestDate());
-        assertEquals(receipt, recorded.getAnswers().getReceivedDate());
+        assertNull(recorded.getAnswers().getReceivedDate());
         assertEquals(1, count("visits"));
         assertEquals(1, count("event"));
 
+        String legacyReceipt = today.minusDays(2).toString("dd-MM-yyyy");
+        JSONObject oldEvent;
+        try (Cursor row = data.rawQuery("SELECT json FROM event WHERE formSubmissionId = ?",
+                new String[] {recorded.getId()})) {
+            assertTrue(row.moveToFirst());
+            oldEvent = new JSONObject(row.getString(0));
+        }
+        oldEvent.getJSONArray("obs").put(new JSONObject().put("fieldCode", MTOTO_RESULT_RECEIVED_DATE)
+                .put("formSubmissionField", MTOTO_RESULT_RECEIVED_DATE)
+                .put("values", new JSONArray().put(legacyReceipt)));
+        ContentValues stored = new ContentValues();
+        stored.put("json", oldEvent.toString());
+        data.update("event", stored, "formSubmissionId = ?", new String[] {recorded.getId()});
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", recorded.getId(), recorded.getRevision(),
-                new Answers("negative", today.minusDays(1), "", "")));
+                new Answers("negative", null, "", "")));
         MotherMentorMotherResultEvent.rebuild(db, "mother");
         List<Entry> history = MotherMentorMotherResultEvent.history(db, "mother", today);
         assertEquals(1, history.size());
         assertEquals(recorded.getId(), history.get(0).getId());
         assertEquals(recorded.getRecordedAt(), history.get(0).getRecordedAt());
-        assertEquals(today.minusDays(1), history.get(0).getAnswers().getReceivedDate());
+        assertEquals(today.minusDays(2), history.get(0).getAnswers().getReceivedDate());
+        try (Cursor row = data.rawQuery("SELECT json FROM event WHERE formSubmissionId = ?",
+                new String[] {recorded.getId()})) {
+            assertTrue(row.moveToFirst());
+            JSONArray observations = new JSONObject(row.getString(0)).getJSONArray("obs");
+            assertEquals(legacyReceipt, MotherMentorVisitCompletion.observationValues(observations)
+                    .get(MTOTO_RESULT_RECEIVED_DATE));
+        }
         assertTrue(history.get(0).isCorrected());
         assertEquals(Stage.SIX_WEEKS, MotherMentorMotherResultEvent.pending(db, "mother", today).get(0).getStage());
         assertEquals(1, count("visits"));
@@ -263,15 +283,6 @@ public class MotherMentorMotherClosureLifecycleTest {
         String id = pending.getId();
         assertEquals(Stage.SIX_WEEKS, pending.getSample().getStage());
         assertFalse(pending.isRecorded());
-        assertFalse(pending.getSample().isOverdue(sampleDate.plusDays(14)));
-        assertTrue(pending.getSample().isOverdue(sampleDate.plusDays(15)));
-        assertFalse(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("negative", null, "", "")));
-        assertFalse(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("negative", sampleDate.minusDays(1), "", "")));
-        assertFalse(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
-                new Answers("negative", today.plusDays(1), "", "")));
-
         assertTrue(MotherMentorMotherResultEvent.save(db, "mother", id, 0,
                 new Answers("positive", today.minusDays(1), "yes", "positive")));
         assertEquals("1", column(IS_CLOSED));
@@ -293,7 +304,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertTrue(corrected.isCorrected());
         assertEquals(recorded.getId(), corrected.getId());
         assertEquals("negative", corrected.getAnswers().getResult());
-        assertEquals(today, corrected.getAnswers().getReceivedDate());
+        assertNull(corrected.getAnswers().getReceivedDate());
         assertEquals("", corrected.getAnswers().getConfirmationResult());
         assertTrue(MotherMentorMotherResultEvent.visible(db, "mother", today.plusDays(1)).isEmpty());
         assertEquals(1, MotherMentorMotherResultEvent.history(db, "mother", today.plusDays(1)).size());
@@ -345,7 +356,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertTrue(confirmation.getSample().isAwaitingConfirmation());
         assertFalse(confirmation.isRecorded());
         assertTrue(screening.isRecorded());
-        assertEquals(screeningReceipt, screening.getAnswers().getReceivedDate());
+        assertNull(screening.getAnswers().getReceivedDate());
         assertEquals(screening.getId(),
                 MotherMentorMotherResultEvent.editable(db, "mother", screening.getId(), today).getId());
 
@@ -358,7 +369,7 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertNotEquals(screening.getId(), savedConfirmation.getId());
         assertEquals(sampleDate, savedConfirmation.getSample().getTestDate());
         assertEquals(today, savedConfirmation.getRecordedDate());
-        assertEquals(today, savedConfirmation.getAnswers().getReceivedDate());
+        assertNull(savedConfirmation.getAnswers().getReceivedDate());
         assertEquals(2, MotherMentorMotherResultEvent.visible(db, "mother", today).size());
 
         LocalDate correctedReceipt = today.minusDays(1);
@@ -371,13 +382,13 @@ public class MotherMentorMotherClosureLifecycleTest {
         assertEquals(2, nextDay.size());
         assertEquals(screening.getId(), nextDay.get(0).getId());
         assertEquals(sampleDate, nextDay.get(0).getSample().getTestDate());
-        assertEquals(screeningReceipt, nextDay.get(0).getAnswers().getReceivedDate());
+        assertNull(nextDay.get(0).getAnswers().getReceivedDate());
         assertEquals("positive", nextDay.get(0).getAnswers().getResult());
         assertFalse(nextDay.get(0).isCorrected());
         Entry corrected = nextDay.get(1);
         assertEquals(savedConfirmation.getId(), corrected.getId());
         assertEquals(savedConfirmation.getRecordedAt(), corrected.getRecordedAt());
-        assertEquals(correctedReceipt, corrected.getAnswers().getReceivedDate());
+        assertNull(corrected.getAnswers().getReceivedDate());
         assertEquals("negative", corrected.getAnswers().getResult());
         assertTrue(corrected.isCorrected());
         assertTrue(MotherMentorMotherResultEvent.visible(db, "mother", today.plusDays(1)).isEmpty());

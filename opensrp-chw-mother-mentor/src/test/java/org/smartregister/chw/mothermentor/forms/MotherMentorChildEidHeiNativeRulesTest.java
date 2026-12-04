@@ -58,10 +58,10 @@ public class MotherMentorChildEidHeiNativeRulesTest {
             form.answer(MAMA_HEI_TEST_DONE, "yes");
             assertFalse(form.relevant(CHILD_EID_TEST_TYPE));
             assertTrue(form.relevant(MAMA_HEI_TEST_DATE));
+            assertFalse(form.field(MTOTO_RESULT_RECEIVED_DATE).has("key"));
             assertTrue(form.relevant(MAMA_HEI_TEST_RESULT));
             form.answer(MAMA_HEI_TEST_RESULT, "positive");
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT));
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
         }
     }
 
@@ -75,67 +75,35 @@ public class MotherMentorChildEidHeiNativeRulesTest {
                     "six_weeks", sampleDate, "awaiting_result");
             assertTrue(form.field("child_eid_result_sample_label").getBoolean("read_only"));
             assertTrue(form.field("child_eid_result_sample_date_label").getBoolean("read_only"));
-            assertTrue(form.field(MTOTO_RESULT_RECEIVED_DATE).getJSONObject("v_required").getBoolean("value"));
-            assertEquals("20-10-2026", form.field(MTOTO_RESULT_RECEIVED_DATE).getString("min_date"));
+            assertFalse(form.field(MTOTO_RESULT_RECEIVED_DATE).has("key"));
             assertEquals(3, form.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options").length());
 
             assertTrue(form.relevant(MTOTO_RECEIVED_RESULT));
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             form.answer(MTOTO_RECEIVED_RESULT, "positive");
-            assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             assertTrue(form.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT));
             form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
             assertTrue(form.relevant(MTOTO_CONFIRMATORY_RESULT));
             form.answer(MTOTO_RECEIVED_RESULT, "negative");
-            assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT));
             NativeForm confirmation = new NativeForm(directory, MotherMentorChildEidResultForm.FORM_NAME, resultRules);
             MotherMentorChildEidResultForm.prepare(confirmation.form, RuntimeEnvironment.getApplication(),
                     "six_weeks", sampleDate, "awaiting_confirm");
             assertTrue(confirmation.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             assertFalse(confirmation.relevant(MTOTO_RECEIVED_RESULT));
-            assertFalse(confirmation.relevant(MTOTO_RESULT_RECEIVED_DATE));
             assertFalse(confirmation.relevant(MTOTO_CONFIRMATORY_RESULT));
             confirmation.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
             assertTrue(confirmation.relevant(MTOTO_CONFIRMATORY_RESULT));
             assertEquals(3, confirmation.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options").length());
             confirmation.answer(MTOTO_CONFIRMATORY_RESULT, "pending");
-            assertFalse(confirmation.relevant(MTOTO_RESULT_RECEIVED_DATE));
             confirmation.answer(MTOTO_CONFIRMATORY_RESULT, "negative");
-            assertTrue(confirmation.relevant(MTOTO_RESULT_RECEIVED_DATE));
 
             NativeForm finalResult = new NativeForm(directory, MotherMentorChildEidResultForm.FORM_NAME, resultRules);
             MotherMentorChildEidResultForm.prepare(finalResult.form, RuntimeEnvironment.getApplication(),
                     "eighteen_months", sampleDate, "awaiting_confirm");
             assertTrue(finalResult.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             assertEquals(2, finalResult.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options").length());
-        }
-    }
-
-    @Test
-    public void receivedDateIsRequiredOnlyWhenAResultIsAvailable() throws Exception {
-        for (String directory : new String[] {"json.form", "json.form-sw"}) {
-            NativeForm form = new NativeForm(directory);
-            form.answer(MTOTO_RETURN_FLOW, "1");
-            form.answer(MTOTO_RUFAA_STATE_BEFORE, "referred");
-            form.answer(CHILD_EID_ARRIVED_AT_FACILITY, "yes");
-            form.answer(MAMA_HEI_TEST_DONE, "yes");
-            form.answer(MAMA_HEI_DUE_TESTS, "[\"six_weeks\"]");
-            form.answer(CHILD_EID_TEST_TYPE, "six_weeks");
-            for (String result : new String[] {"negative", "positive"}) {
-                form.answer(MAMA_HEI_TEST_RESULT, result);
-                assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
-            }
-            form.answer(MAMA_HEI_TEST_RESULT, "pending");
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
-            form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
-            form.answer(MTOTO_RESULT_RECEIVED, "yes");
-            form.answer(MTOTO_RECEIVED_RESULT, "negative");
-            assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
-            form.answer(MTOTO_RESULT_RECEIVED, "no");
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
         }
     }
 
@@ -238,6 +206,7 @@ public class MotherMentorChildEidHeiNativeRulesTest {
             assertTrue(form.relevant(CHILD_EID_TEST_TYPE));
             form.answer(CHILD_EID_TEST_TYPE, "nine_months");
             assertTrue(form.relevant(MAMA_HEI_TEST_DATE));
+            assertFalse(form.field(MTOTO_RESULT_RECEIVED_DATE).has("key"));
             assertTrue(form.relevant(MAMA_HEI_TEST_RESULT));
             assertFalse(form.relevant(CHILD_EID_FINAL_HIV_TEST_DONE));
             form.answer(MAMA_HEI_TEST_RESULT, "positive");

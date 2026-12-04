@@ -144,13 +144,9 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("hei", pending.getSampleSubmissionId());
         assertEquals("sample-source", pending.getParentSubmissionId());
         assertFalse(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative"), sampleDate.plusDays(1)));
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, day.toString()),
-                sampleDate.plusDays(1)));
+                fields(MTOTO_RECEIVED_RESULT, "negative"), day));
         assertTrue(MotherMentorChildEidResultEvent.validate(db, pending,
-                fields(MTOTO_RECEIVED_RESULT, "negative", MTOTO_RESULT_RECEIVED_DATE, sampleDate.toString()),
-                sampleDate.plusDays(1)));
+                fields(MTOTO_RECEIVED_RESULT, "negative"), sampleDate.plusDays(1)));
         rawEnrollment("child", MotherMentorChildEidResultEvent.EVENT_TYPE, "wrong-result", sampleDate.plusDays(1),
                 linkedResult("sample-source", "other-hei", sampleDate, "negative"));
         MotherMentorChildEidRepository.rebuild(db, "child");
@@ -196,7 +192,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertTrue(state().getClinicalState().getTests().get(Stage.NINE_MONTHS).isConfirmed());
     }
 
-    @Test public void documentedPositiveConfirmationRequiresReceiptAndReplaysAsE4() throws Exception {
+    @Test public void documentedPositiveConfirmationWithoutReceiptReplaysAsE4() throws Exception {
         assertDocumentedConfirmation("positive", MotherMentorChildEidExit.E4, true);
     }
 
@@ -246,14 +242,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("attendance-hei", pending.getSampleSubmissionId());
         assertEquals(2, state().getVisitCount());
 
-        Map<String, String> answers = fields(MTOTO_CONFIRMATORY_RESULT, outcome);
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDate.minusDays(1).toString());
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, day.plusDays(1).toString());
-        assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, confirmationDate.toString());
-        answers.put(MTOTO_CONFIRMATORY_RESULT, "pending");
+        Map<String, String> answers = fields(MTOTO_CONFIRMATORY_RESULT, "pending");
         assertFalse(MotherMentorChildEidResultEvent.validate(db, pending, answers, day));
         answers.put(MTOTO_CONFIRMATORY_RESULT, outcome);
         assertEquals(exit, MotherMentorChildEidResultEvent.preview(db, pending, answers, day));
@@ -305,7 +294,7 @@ public class MotherMentorChildEidReferralRepositoryTest {
         assertEquals("attendance-parent", results.get(CHILD_EID_PARENT_SUBMISSION_ID));
         assertEquals("yes", results.get(MTOTO_CONFIRMATORY_TEST_DONE));
         assertEquals(outcome, results.get(MTOTO_CONFIRMATORY_RESULT));
-        assertEquals(confirmationDate.toString(), results.get(MTOTO_RESULT_RECEIVED_DATE));
+        assertFalse(results.containsKey(MTOTO_RESULT_RECEIVED_DATE));
     }
 
     private void saveConfirmationAttendance(LocalDate screeningDate, LocalDate sampleDate, LocalDate visitDate)

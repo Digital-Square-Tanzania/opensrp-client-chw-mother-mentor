@@ -25,7 +25,6 @@ import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils.Term
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.JsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
-import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultOverdue;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiConfirmation;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
@@ -95,10 +94,6 @@ public final class MotherMentorMotherResultEvent {
             return sampleSource + (multiple ? "/child-" + childNumber : "") + "/" + stage.getCode() + "/" + testDate + "/" + getState();
         }
 
-        public boolean isOverdue(LocalDate today) {
-            return !awaitingConfirmation && MotherMentorChildEidResultOverdue.isOverdue(stage, testDate, today);
-        }
-
         boolean matches(Map<String, String> values) {
             return sampleSource.equals(values.get(SAMPLE_SOURCE))
                     && (multiple ? Integer.toString(childNumber).equals(values.get(MotherMentorDeliveryChildren.NUMBER))
@@ -165,7 +160,6 @@ public final class MotherMentorMotherResultEvent {
 
         private Map<String, String> observations(PendingTest sample) {
             Map<String, String> values = new LinkedHashMap<>();
-            if (receivedDate != null) values.put(MTOTO_RESULT_RECEIVED_DATE, receivedDate.toString());
             if (sample.awaitingConfirmation) {
                 // Older callers supply only the definitive result for a standalone confirmation.
                 boolean legacy = confirmationDone.isEmpty() && ("negative".equals(result) || "positive".equals(result));
@@ -192,9 +186,10 @@ public final class MotherMentorMotherResultEvent {
         private final long revision;
         private final String eventId;
         private final boolean corrected;
+        private final String historicalReceipt;
 
         private Entry(PendingTest sample, String id, Answers answers, LocalDate recordedDate,
-                long recordedAt, long revision, String eventId, boolean corrected) {
+                long recordedAt, long revision, String eventId, boolean corrected, String historicalReceipt) {
             this.sample = sample;
             this.id = id;
             this.answers = answers;
@@ -203,6 +198,7 @@ public final class MotherMentorMotherResultEvent {
             this.revision = revision;
             this.eventId = eventId;
             this.corrected = corrected;
+            this.historicalReceipt = historicalReceipt;
         }
 
         public PendingTest getSample() { return sample; }
@@ -232,7 +228,8 @@ public final class MotherMentorMotherResultEvent {
         PendingTest recordedSample = new PendingTest(sample.sampleSource, sample.stage, sample.testDate,
                 sample.awaitingConfirmation, sample.childNumber, sample.multiple, childId, sample.priorArtAnswer);
         return new Entry(recordedSample, evidence.getVisitId(), answers, day, recordedAt,
-                event.optLong(EVENT_VERSION), event.optString("eventId"), "true".equals(values.get(CORRECTED)));
+                event.optLong(EVENT_VERSION), event.optString("eventId"), "true".equals(values.get(CORRECTED)),
+                values.get(MTOTO_RESULT_RECEIVED_DATE));
     }
 
     public static List<Entry> history(SQLiteDatabase db, String motherId, LocalDate day) {
@@ -249,7 +246,7 @@ public final class MotherMentorMotherResultEvent {
         List<PendingTest> pending = pending(db, motherId, day);
         if (!pending.isEmpty() && !MotherMentorMotherClosureRepository.isClosed(db, motherId)) {
             for (PendingTest sample : pending) {
-                entries.add(new Entry(sample, sample.getKey(), null, null, 0, 0, "", false));
+                entries.add(new Entry(sample, sample.getKey(), null, null, 0, 0, "", false, null));
             }
         }
         for (Entry entry : history(db, motherId, day)) {
@@ -324,10 +321,8 @@ public final class MotherMentorMotherResultEvent {
 
     private static Outcome evaluate(PendingTest pending, Map<String, String> values, LocalDate day, boolean replay) {
         if (day == null || day.isBefore(pending.testDate)) return null;
-        LocalDate receipt = MotherMentorHeiSchedule.parseDate(values.get(MTOTO_RESULT_RECEIVED_DATE));
-        boolean validReceipt = MotherMentorHeiSchedule.validDate(receipt, pending.testDate, day);
         if (!pending.awaitingConfirmation) {
-            if (!validReceipt || !replay && pending.stage == Stage.EIGHTEEN_MONTHS) return null;
+            if (!replay && pending.stage == Stage.EIGHTEEN_MONTHS) return null;
             String result = values.get(MTOTO_RECEIVED_RESULT);
             if ("negative".equals(result)) return new Outcome(result, null);
             if (!"positive".equals(result)) return null;
@@ -339,10 +334,6 @@ public final class MotherMentorMotherResultEvent {
                 pending.stage, legacy ? "yes" : done, confirmation);
         if (outcome == null) return null;
         if (outcome == MotherMentorHeiConfirmation.Outcome.WAITING) return new Outcome("positive", null);
-        // The earliest standalone confirmation events did not store facility receipt dates.
-        if (pending.awaitingConfirmation && !validReceipt && !(replay && !values.containsKey(MTOTO_RESULT_RECEIVED_DATE))) {
-            return null;
-        }
         return new Outcome("positive", confirmation);
     }
 
@@ -410,7 +401,8 @@ public final class MotherMentorMotherResultEvent {
         observe(event, MTOTO_PENDING_TEST, sample.stage.getCode());
         observe(event, MTOTO_PENDING_TEST_DATE, sample.testDate.toString());
         observe(event, MTOTO_RUFAA_STATE_BEFORE, sample.getState());
-        observe(event, MTOTO_RESULT_RECEIVED_DATE, answers.get(MTOTO_RESULT_RECEIVED_DATE));
+        // Carry forward the historical observation only when replacing an existing result event.
+        observe(event, MTOTO_RESULT_RECEIVED_DATE, previous.historicalReceipt);
         observe(event, CORRECTED, previous.isRecorded() ? "true" : "");
         if (!sample.awaitingConfirmation) {
             observe(event, MTOTO_RECEIVED_RESULT, answers.get(MTOTO_RECEIVED_RESULT));

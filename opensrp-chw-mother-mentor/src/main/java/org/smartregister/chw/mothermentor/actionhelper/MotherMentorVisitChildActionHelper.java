@@ -99,7 +99,7 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         form.put("metadata", entry.getJSONObject("metadata"));
         step.put("title", MotherMentorDeliveryChildren.label(context, number, child.getSex()));
         MotherMentorMotherChildUtils.put(form, MAMA_CHILD_PATH, "true");
-        MotherMentorAwaitedResults.append(context, form, child.getPendingMotherTests(), answers, assessment);
+        MotherMentorAwaitedResults.append(context, form, child.getPendingMotherTests(), answers);
         MotherMentorMotherChildUtils.prepare(form, child, assessment);
         MotherMentorDeceasedVisitUtils.setDateBounds(context, form, MAMA_TAREHE_MTOTO_ALIFARIKI,
                 earliestDeathDate(form, assessment), assessment);

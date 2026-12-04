@@ -359,10 +359,10 @@ public class ChildEidFollowUpVisitInteractor extends LegacyChildEidFollowUpVisit
                         event.setFormSubmissionId(editedVisit.getFormSubmissionId());
                         event.setEventId(previous.getEventId());
                         event.setVersion(Math.max(event.getVersion(), previous.getVersion() + 1));
-                        Map<String, String> original =
-                                MotherMentorChildEidResultEvent.visitAnswers(
-                                        MotherMentorLibrary.getInstance().getRepository().getReadableDatabase(),
-                                        editedVisit);
+                        SQLiteDatabase db = MotherMentorLibrary.getInstance().getRepository().getReadableDatabase();
+                        Map<String, String> original = MotherMentorChildEidResultEvent.visitAnswers(db, editedVisit);
+                        MotherMentorChildEidResultEvent.preserveHistoricalReceipt(db, editedVisit, previous,
+                                event, linkedHei);
                         if (StringUtils.isNotBlank(original.get(DBConstants.KEY.MAMA_HEI_TEST_DATE))) {
                             originalSample = StringUtils.defaultIfBlank(
                                     original.get(DBConstants.KEY.CHILD_EID_SAMPLE_SUBMISSION_ID),

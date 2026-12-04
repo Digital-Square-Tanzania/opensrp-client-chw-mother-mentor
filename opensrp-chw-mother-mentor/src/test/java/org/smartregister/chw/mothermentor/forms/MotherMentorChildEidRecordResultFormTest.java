@@ -24,7 +24,6 @@ import org.smartregister.chw.mothermentor.R;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
@@ -37,7 +36,6 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_CONF
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_PENDING_TEST_DATE;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RECEIVED_RESULT;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE;
-import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE;
 import static org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit.AWAITING_CONFIRM;
 import static org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit.AWAITING_RESULT;
 
@@ -52,7 +50,7 @@ public class MotherMentorChildEidRecordResultFormTest {
     private static final Locale[] LOCALES = {Locale.ENGLISH, Locale.forLanguageTag("sw")};
 
     @Test
-    public void documentedConfirmationOpensOnRequiredResultAndReceiptDateInBothLanguages() throws Exception {
+    public void documentedConfirmationShowsTheSampleDateAndRequiredResultInBothLanguages() throws Exception {
         for (Locale locale : LOCALES) {
             ResultForm form = new ResultForm(locale, "six_weeks", AWAITING_CONFIRM, CONFIRMATION_DATE);
             assertTrue(form.field(SAMPLE_LABEL).getBoolean("read_only"));
@@ -61,14 +59,11 @@ public class MotherMentorChildEidRecordResultFormTest {
             assertTrue(form.field(DATE_LABEL).getBoolean("read_only"));
             assertEquals("25-10-2020", form.field(DATE_LABEL).getString("value"));
             assertEquals(SCREENING_DATE.toString(), form.field(MTOTO_PENDING_TEST_DATE).getString("value"));
-            assertEquals("25-10-2020", form.field(MTOTO_RESULT_RECEIVED_DATE).getString("min_date"));
+            assertFalse(form.field(MTOTO_RESULT_RECEIVED_DATE).has("key"));
             assertFalse(form.relevant(MTOTO_RECEIVED_RESULT));
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             assertTrue(form.relevant(MTOTO_CONFIRMATORY_RESULT));
-            assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             assertTrue(form.field(MTOTO_CONFIRMATORY_RESULT).getJSONObject("v_required").getBoolean("value"));
-            assertTrue(form.field(MTOTO_RESULT_RECEIVED_DATE).getJSONObject("v_required").getBoolean("value"));
-            assertEquals(MTOTO_RESULT_RECEIVED_DATE, form.lastFieldKey());
             JSONArray options = form.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options");
             assertEquals(2, options.length());
             assertEquals("negative", options.getJSONObject(0).getString("key"));
@@ -84,14 +79,11 @@ public class MotherMentorChildEidRecordResultFormTest {
             assertTrue(form.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             form.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "no");
             assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT));
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             form.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
             assertTrue(form.relevant(MTOTO_CONFIRMATORY_RESULT));
             assertEquals(3, form.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options").length());
             form.field(MTOTO_CONFIRMATORY_RESULT).put("value", "pending");
-            assertFalse(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
             form.field(MTOTO_CONFIRMATORY_RESULT).put("value", "negative");
-            assertTrue(form.relevant(MTOTO_RESULT_RECEIVED_DATE));
         }
     }
 
@@ -100,6 +92,7 @@ public class MotherMentorChildEidRecordResultFormTest {
         for (Locale locale : LOCALES) {
             ResultForm initial = new ResultForm(locale, "eighteen_months", AWAITING_RESULT, CONFIRMATION_DATE);
             assertEquals("20-10-2020", initial.field(DATE_LABEL).getString("value"));
+            assertFalse(initial.field(MTOTO_RESULT_RECEIVED_DATE).has("key"));
             assertFalse(initial.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             initial.field(MTOTO_RECEIVED_RESULT).put("value", "positive");
             assertTrue(initial.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
@@ -112,24 +105,6 @@ public class MotherMentorChildEidRecordResultFormTest {
             assertTrue(undated.relevant(MTOTO_CONFIRMATORY_TEST_DONE));
             assertEquals(2, undated.field(MTOTO_CONFIRMATORY_RESULT).getJSONArray("options").length());
         }
-    }
-
-    @Test
-    public void receiptDateUsesTheRecordedConfirmationDateEvenWithoutARepeatAnswer() {
-        Map<String, String> answers = new HashMap<>();
-        answers.put(MTOTO_RUFAA_STATE_BEFORE, AWAITING_CONFIRM);
-        assertEquals(R.string.mothermentor_eid_received_invalid_date,
-                MotherMentorChildEidResultForm.receiptDateError(answers, SCREENING_DATE, CONFIRMATION_DATE));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, CONFIRMATION_DATE.minusDays(1).toString());
-        assertEquals(R.string.mothermentor_eid_received_before_test,
-                MotherMentorChildEidResultForm.receiptDateError(answers, SCREENING_DATE, CONFIRMATION_DATE));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, CONFIRMATION_DATE.toString());
-        assertEquals(0, MotherMentorChildEidResultForm.receiptDateError(answers, SCREENING_DATE, CONFIRMATION_DATE));
-        answers.put(MTOTO_RESULT_RECEIVED_DATE, LocalDate.now().plusDays(1).toString());
-        assertEquals(R.string.mothermentor_eid_received_invalid_date,
-                MotherMentorChildEidResultForm.receiptDateError(answers, SCREENING_DATE, CONFIRMATION_DATE));
-        answers.put(MTOTO_CONFIRMATORY_TEST_DONE, "no");
-        assertEquals(0, MotherMentorChildEidResultForm.receiptDateError(answers, SCREENING_DATE));
     }
 
     private static final class ResultForm {
@@ -161,11 +136,6 @@ public class MotherMentorChildEidRecordResultFormTest {
 
         JSONObject field(String key) throws Exception {
             return FormUtils.getFieldFromForm(form, key);
-        }
-
-        String lastFieldKey() throws Exception {
-            JSONArray fields = definitions();
-            return fields.getJSONObject(fields.length() - 1).getString("key");
         }
 
         private JSONArray definitions() throws Exception {

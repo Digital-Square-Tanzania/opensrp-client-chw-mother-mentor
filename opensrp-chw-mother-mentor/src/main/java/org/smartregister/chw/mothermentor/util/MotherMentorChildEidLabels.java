@@ -84,9 +84,6 @@ public final class MotherMentorChildEidLabels {
 
     public static String referral(Context context, String state, String test) {
         int label;
-        if (MotherMentorChildEidResultOverdue.DISPLAY_STATE.equals(state)) {
-            return context.getString(R.string.mothermentor_eid_result_overdue);
-        }
         if ("none".equals(state)) return context.getString(R.string.mothermentor_eid_to_refer);
         if (MotherMentorChildEidDirectEnrollment.CONFIRMATION_NEEDED.equals(state)
                 || MotherMentorChildEidDirectEnrollment.CONFIRMATION_REFERRED.equals(state)) {

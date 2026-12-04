@@ -22,6 +22,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidReturnVisit;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule;
+import org.smartregister.chw.mothermentor.util.MotherMentorResultReceipt;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.chw.mothermentor.util.NCUtils;
 import org.smartregister.clientandeventmodel.Event;
@@ -189,7 +190,6 @@ public final class MotherMentorChildEidResultEvent {
         values.put(MTOTO_RETURN_FLOW, "1");
         values.put(MOTHERMENTOR_VISIT_DATE, day.toString());
         if (AWAITING_RESULT.equals(sample.state)) {
-            values.put(MTOTO_RESULT_RECEIVED_DATE, value(answers, MTOTO_RESULT_RECEIVED_DATE));
             values.put(MTOTO_RESULT_RECEIVED, "yes");
             values.put(MTOTO_RECEIVED_RESULT, value(answers, MTOTO_RECEIVED_RESULT));
             if (MotherMentorChildArt.requiresInitialAnswer(current.priorArtAnswer, values.get(MTOTO_RECEIVED_RESULT))) {
@@ -209,14 +209,6 @@ public final class MotherMentorChildEidResultEvent {
             String received = MotherMentorChildEidReturnVisit.confirmationReceived(values);
             if (documented && !"yes".equals(received)) return null;
             values.put(MTOTO_CONFIRMATION_RECEIVED, received);
-            if (AWAITING_CONFIRM.equals(current.state) && "yes".equals(received)) {
-                String date = value(answers, MTOTO_RESULT_RECEIVED_DATE);
-                LocalDate minimum = documented ? confirmationDate : current.sampleDate;
-                if (!MotherMentorHeiSchedule.validDate(MotherMentorHeiSchedule.parseDate(date), minimum, day)) {
-                    return null;
-                }
-                values.put(MTOTO_RESULT_RECEIVED_DATE, date);
-            }
         }
         return MotherMentorChildEidReturnVisit.evaluateStandalone(values, day) == null ? null : values;
     }
@@ -266,6 +258,16 @@ public final class MotherMentorChildEidResultEvent {
                 .get(CHILD_EID_INLINE_SUBMISSION_ID));
     }
 
+    public static void preserveHistoricalReceipt(SQLiteDatabase db, Visit visit, Event previous,
+            Event parent, Event hei) {
+        MotherMentorResultReceipt.preserve(previous, parent);
+        JSONObject previousHei = inline(db, visit, answers(MotherMentorChildEidDao.json(visit)));
+        if (previousHei != null) {
+            Event source = JsonFormUtils.gson.fromJson(previousHei.toString(), Event.class);
+            MotherMentorResultReceipt.preserve(source, hei == null ? parent : hei);
+        }
+    }
+
     public static Map<String, String> historyAnswers(SQLiteDatabase db, Visit visit) {
         Map<String, String> values = visitAnswers(db, visit);
         if (!MotherMentorChildEidDao.hasTable(db, VisitRepository.VISIT_TABLE)) return values;
@@ -274,7 +276,7 @@ public final class MotherMentorChildEidResultEvent {
                 new String[] {visit.getVisitId(), EVENT_TYPE}, null, null, VISIT_DATE)) {
             while (rows.moveToNext()) {
                 Map<String, String> result = answers(new JSONObject(rows.getString(0)));
-                for (String key : Arrays.asList(MTOTO_RECEIVED_RESULT, MTOTO_RESULT_RECEIVED_DATE, CHILD_ART_STARTED,
+                for (String key : Arrays.asList(MTOTO_RECEIVED_RESULT, CHILD_ART_STARTED,
                         MTOTO_CONFIRMATORY_TEST_DONE, MTOTO_CONFIRMATORY_RESULT)) {
                     if (StringUtils.isNotBlank(result.get(key))) values.put(key, result.get(key));
                 }

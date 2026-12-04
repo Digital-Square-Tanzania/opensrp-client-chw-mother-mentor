@@ -238,10 +238,6 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
             if (!MotherMentorChildArt.captureVisit(payload, MotherMentorChildArt.eidQuestions(clinical.getArtAnswer()))) {
                 return BaseMotherMentorVisitAction.Status.PENDING;
             }
-            if (MotherMentorChildEidReturnVisit.requiresReceivedDate(values)
-                    && !MotherMentorChildEidReturnVisit.validReceivedDate(values, getServiceDate())) {
-                return BaseMotherMentorVisitAction.Status.PENDING;
-            }
             return completed(MotherMentorChildEidHeiUtils.isComplete(
                     values, clinical.getChildDob(),
                     getServiceDate(), clinical.getSamplingHistory(), previousReferralState()));
