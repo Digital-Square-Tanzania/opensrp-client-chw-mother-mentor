@@ -6,6 +6,13 @@ Android version code.
 
 ## Unreleased
 
+## 1.0.0-SNAPSHOT — 2026-12-04
+
+### Changed
+
+- Release the merged Mother Mentor workflow and All Clients corrections as
+  `1.0.0-SNAPSHOT` (version code 78) for CHW Core integration.
+
 ## 0.1.77-UCSW-414-TODO-BATCH-SNAPSHOT — 2026-12-04
 
 ### Fixed
