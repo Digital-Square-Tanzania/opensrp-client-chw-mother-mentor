@@ -161,8 +161,11 @@ public class MotherMentorChildArtTest {
         LocalDate today = new LocalDate(2026, 12, 4);
         MotherMentorMotherResultEvent.PendingTest sample =
                 new MotherMentorMotherResultEvent.PendingTest("synthetic", Stage.SIX_WEEKS, today.minusDays(7), false);
-        assertFalse(new MotherMentorMotherResultEvent.Answers("positive", null, "no", "").isValid(sample, today));
-        assertTrue(new MotherMentorMotherResultEvent.Answers("positive", null, "no", "", "no").isValid(sample, today));
+        assertFalse(new MotherMentorMotherResultEvent.Answers("positive", null, "no", "").isArtComplete(sample));
+        MotherMentorMotherResultEvent.Answers answered =
+                new MotherMentorMotherResultEvent.Answers("positive", null, "no", "", "no");
+        assertTrue(answered.isArtComplete(sample));
+        assertTrue(answered.isValid(sample, today));
         assertEquals("", new MotherMentorMotherResultEvent.Answers("negative", today, "", "", "yes").getArtAnswer());
 
         JSONObject confirmation = form("mothermentor_child_eid_record_result");
