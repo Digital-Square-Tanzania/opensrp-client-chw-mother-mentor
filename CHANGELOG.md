@@ -6,7 +6,7 @@ Android version code.
 
 ## Unreleased
 
-The Mother Mentor re-test batch uses `1.0.3-SNAPSHOT` (code 84).
+The Mother Mentor re-test batch uses `1.0.4-SNAPSHOT` (code 85).
 [UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434)
 
 ### Changed

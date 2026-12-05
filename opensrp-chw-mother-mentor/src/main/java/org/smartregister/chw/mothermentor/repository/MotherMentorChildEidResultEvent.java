@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -451,8 +452,13 @@ public final class MotherMentorChildEidResultEvent {
 
     /** Results of enrollment samples without an ordinary follow-up card to attach them to. */
     public static List<Visit> unlinkedResultHistory(SQLiteDatabase db, String childId, LocalDate day) {
-        List<Visit> visits = unlinkedArtHistory(db, childId, day);
-        visits.addAll(MotherMentorChildEidRepository.unlinkedNegativeHistory(db, childId, day));
+        List<Visit> visits = new ArrayList<>();
+        Set<String> projectedIds = new HashSet<>();
+        for (Visit visit : projectedStandalone(db, childId, null, day)) {
+            projectedIds.add(visit.getVisitId());
+            if (StringUtils.isBlank(visit.getParentVisitID())) visits.add(visit);
+        }
+        visits.addAll(MotherMentorChildEidRepository.unprojectedDefinitiveHistory(db, childId, day, projectedIds));
         return visits;
     }
 

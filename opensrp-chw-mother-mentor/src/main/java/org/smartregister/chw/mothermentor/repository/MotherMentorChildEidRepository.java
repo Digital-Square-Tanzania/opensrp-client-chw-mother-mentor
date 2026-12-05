@@ -154,21 +154,29 @@ public final class MotherMentorChildEidRepository {
         return state(db, childId, excludedVisitId, assessmentDate, null);
     }
 
-    static List<Visit> unlinkedNegativeHistory(SQLiteDatabase db, String childId, LocalDate day) {
-        Set<String> episodesWithNegativeResults = new LinkedHashSet<>();
+    static List<Visit> unprojectedDefinitiveHistory(SQLiteDatabase db, String childId, LocalDate day,
+            Set<String> projectedIds) {
+        Set<String> episodesWithResults = new LinkedHashSet<>();
         for (Visit visit : MotherMentorChildEidResultEvent.standaloneEvents(db, childId, day)) {
+            if (projectedIds.contains(visit.getVisitId())) continue;
             Map<String, String> answers = MotherMentorChildEidResultEvent.answers(MotherMentorChildEidDao.json(visit));
-            if (isNegativeScreening(answers)) {
-                episodesWithNegativeResults.add(value(answers, DBConstants.KEY.MTOTO_ENROLLMENT_ID));
+            if (isNegativeScreening(answers) || isPositiveConfirmation(answers)) {
+                episodesWithResults.add(value(answers, DBConstants.KEY.MTOTO_ENROLLMENT_ID));
             }
         }
         List<Visit> history = new ArrayList<>();
-        if (episodesWithNegativeResults.isEmpty()) return history;
-        // Replay durable events so a result already saved by an older build appears on reopen.
+        if (episodesWithResults.isEmpty()) return history;
+        // A prior build may have saved the event without projecting its History visit.
         for (MotherMentorChildEidDao.Enrollment episode : MotherMentorChildEidDao.enrollmentHistory(db, childId, day)) {
-            if (!episodesWithNegativeResults.contains(episode.id)) continue;
-            Visit result = state(db, childId, null, day, null, episode).unlinkedNegativeResult;
-            if (result != null) history.add(result);
+            if (!episodesWithResults.contains(episode.id)) continue;
+            State replayed = state(db, childId, null, day, null, episode);
+            if (replayed.unlinkedNegativeResult != null) history.add(replayed.unlinkedNegativeResult);
+            for (Visit result : replayed.acceptedResults) {
+                if (StringUtils.isBlank(result.getParentVisitID()) && !projectedIds.contains(result.getVisitId())
+                        && isPositiveConfirmation(MotherMentorChildEidResultEvent.answers(MotherMentorChildEidDao.json(result)))) {
+                    history.add(result);
+                }
+            }
         }
         return history;
     }
@@ -375,13 +383,19 @@ public final class MotherMentorChildEidRepository {
         boolean fromDirectEnrollment = state.isDirectEnrollment()
                 && pending.getParentSubmissionId().equals(state.getEnrollmentId());
         if (visit.getParentVisitID() != null || (fromDirectEnrollment
-                && !MotherMentorChildArt.answer(answers.get(DBConstants.KEY.CHILD_ART_STARTED)).isEmpty())) {
+                && (result.outcome == MotherMentorChildEidReturnVisit.Outcome.CONFIRMED_POSITIVE
+                    || !MotherMentorChildArt.answer(answers.get(DBConstants.KEY.CHILD_ART_STARTED)).isEmpty()))) {
             state.acceptedResults.add(visit);
         } else if (fromDirectEnrollment && isNegativeScreening(answers)) {
             state.unlinkedNegativeResult = visit;
         }
         applyResult(state, answers, state.clinical, day, result);
         updatePendingSample(state, visit, answers, pending.getState());
+    }
+
+    private static boolean isPositiveConfirmation(Map<String, String> answers) {
+        return "yes".equals(value(answers, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE))
+                && "positive".equals(value(answers, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT));
     }
 
     private static boolean isNegativeScreening(Map<String, String> answers) {

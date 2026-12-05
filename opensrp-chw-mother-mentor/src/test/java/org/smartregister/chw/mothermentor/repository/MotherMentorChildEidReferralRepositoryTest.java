@@ -148,6 +148,92 @@ public class MotherMentorChildEidReferralRepositoryTest {
         }
     }
 
+    @Test public void directStandalonePositiveConfirmationAddsADatedHistoryVisitAfterEarlierPending() throws Exception {
+        LocalDate screeningDay = dob.plusDays(21);
+        LocalDate confirmationDay = screeningDay.plusDays(1);
+        MotherMentorChildEidRepository.upgradeDirectEnrollmentSchema(db);
+        data.execSQL("INSERT INTO ec_mothermentor_enroll_child_eid "
+                + "(base_entity_id, mother_base_entity_id, child_dob, is_closed, hei_number) VALUES ('child', '', ?, 0, '')",
+                new Object[]{dob.toString()});
+        rawEnrollment("child", Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_CHILD_EID,
+                "direct-episode", screeningDay.minusDays(1), fields(MTOTO_ENTRY_SOURCE, "direct",
+                        MTOTO_ENTRY_TEST, "at_birth", MTOTO_ENTRY_RESULT, "pending",
+                        MTOTO_ENTRY_TEST_DATE, dob.toString(), CHILD_DOB, dob.toString(),
+                        MTOTO_RUFAA_STATE, "awaiting_result", MTOTO_RUFAA_TEST, "at_birth"));
+
+        MotherMentorLibrary prior = ReflectionHelpers.getStaticField(MotherMentorLibrary.class, "instance");
+        MotherMentorLibrary library = mock(MotherMentorLibrary.class);
+        org.smartregister.Context context = mock(org.smartregister.Context.class);
+        ECSyncHelper sync = mock(ECSyncHelper.class);
+        when(library.context()).thenReturn(context);
+        when(context.allSharedPreferences()).thenReturn(mock(AllSharedPreferences.class));
+        when(library.getEcSyncHelper()).thenReturn(sync);
+        when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
+        when(library.getSaveDateFormat()).thenReturn("yyyy-MM-dd");
+        AtomicReference<org.smartregister.domain.Event> received = new AtomicReference<>();
+        doAnswer(call -> {
+            JSONObject event = call.getArgument(1);
+            LocalDate day = LocalDate.parse(MotherMentorChildEidResultEvent.answers(event).get(MOTHERMENTOR_VISIT_DATE));
+            String submissionId = event.getString(EVENT_FORM_SUBMISSION_ID);
+            event.put(EVENT_DATE_TIMESTAMP, day + "T08:00:00.000+03:00");
+            rawEvent("child", MotherMentorChildEidResultEvent.EVENT_TYPE, submissionId, day, event);
+            org.smartregister.domain.Event incoming = new org.smartregister.domain.Event();
+            incoming.setBaseEntityId("child");
+            incoming.setEventType(MotherMentorChildEidResultEvent.EVENT_TYPE);
+            received.set(incoming);
+            return null;
+        }).when(sync).addEvent(eq("child"), any(JSONObject.class));
+        ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", library);
+        try {
+            MotherMentorChildEidResultEvent.PendingSample screening = MotherMentorChildEidResultEvent.pending(db, "child");
+            assertTrue(MotherMentorChildEidResultEvent.save(db, screening, fields(
+                    MTOTO_RECEIVED_RESULT, "positive", CHILD_ART_STARTED, "no",
+                    MTOTO_CONFIRMATORY_TEST_DONE, "yes", MTOTO_CONFIRMATORY_RESULT, "pending"), screeningDay));
+            List<Visit> pendingHistory = MotherMentorChildEidResultEvent.unlinkedResultHistory(db, "child", screeningDay);
+            assertEquals(1, pendingHistory.size());
+            String pendingId = pendingHistory.get(0).getVisitId();
+
+            MotherMentorChildEidResultEvent.PendingSample confirmation = MotherMentorChildEidResultEvent.pending(db, "child");
+            assertEquals("awaiting_confirm", confirmation.getState());
+            Map<String, String> result = fields(MTOTO_CONFIRMATORY_TEST_DONE, "yes", MTOTO_CONFIRMATORY_RESULT, "positive");
+            assertEquals(MotherMentorChildEidExit.E4,
+                    MotherMentorChildEidResultEvent.preview(db, confirmation, result, confirmationDay));
+            assertTrue(MotherMentorChildEidResultEvent.save(db, confirmation, result, confirmationDay));
+            assertEquals(MotherMentorChildEidExit.E4, state().getVisitExit());
+            assertNull(state().getPendingSample());
+            assertEquals(2, MotherMentorChildEidResultEvent.standaloneEvents(db, "child", confirmationDay).size());
+            assertEquals("Both accepted results must project to visits", 2, count("visits"));
+
+            String confirmedId = assertConfirmationHistory(pendingId, screeningDay, confirmationDay);
+            // Simulate reopening History on a device whose older build omitted the visit projection.
+            data.delete("visits", "visit_id = ?", new String[] {confirmedId});
+            assertEquals(confirmedId, assertConfirmationHistory(pendingId, screeningDay, confirmationDay));
+            MotherMentorChildEidResultEvent.processEvent(db, received.get());
+            MotherMentorChildEidResultEvent.processEvent(db, received.get());
+            assertEquals(2, count("visits"));
+            assertEquals(confirmedId, assertConfirmationHistory(pendingId, screeningDay, confirmationDay));
+        } finally {
+            ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", prior);
+        }
+    }
+
+    private String assertConfirmationHistory(String pendingId, LocalDate screeningDay, LocalDate confirmationDay) {
+        List<Visit> history = MotherMentorChildEidResultEvent.unlinkedResultHistory(db, "child", confirmationDay);
+        assertEquals(2, history.size());
+        Visit earlier = history.stream().filter(visit -> pendingId.equals(visit.getVisitId())).findFirst().get();
+        Map<String, String> pending = MotherMentorChildEidResultEvent.visitAnswers(db, earlier);
+        assertEquals("pending", pending.get(MTOTO_CONFIRMATORY_RESULT));
+        assertEquals(screeningDay.toString(), pending.get(MOTHERMENTOR_VISIT_DATE));
+        Visit later = history.stream().filter(visit -> !pendingId.equals(visit.getVisitId())).findFirst().get();
+        Map<String, String> definitive = MotherMentorChildEidResultEvent.visitAnswers(db, later);
+        assertEquals("positive", definitive.get(MTOTO_CONFIRMATORY_RESULT));
+        assertEquals("yes", definitive.get(MTOTO_CONFIRMATORY_TEST_DONE));
+        assertEquals(dob.toString(), definitive.get(MTOTO_PENDING_TEST_DATE));
+        assertEquals(confirmationDay.toString(), definitive.get(MOTHERMENTOR_VISIT_DATE));
+        assertEquals(confirmationDay, new LocalDate(later.getDate()));
+        return later.getVisitId();
+    }
+
     @Test public void resultDeliveredBeforeItsParentWaitsAndNeverIncrementsVisitCount() throws Exception {
         enroll("eid-one", dob.plusMonths(1));
         LocalDate day = dob.plusMonths(10);
