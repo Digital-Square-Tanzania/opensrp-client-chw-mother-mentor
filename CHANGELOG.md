@@ -27,6 +27,9 @@ The Mother Mentor re-test batch uses `1.0.3-SNAPSHOT` (code 84).
 
 ### Fixed
 
+- Keep one ART question and advice note when a Child EID HEI form is reopened
+  or edited. Preserve the selected ART answer. [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
+
 - Show the blue ART advice prompt after a positive Mama Kadi child test and an
   ART No answer at birth, six weeks, nine months, three months after weaning,
   and 18 months. Use the caregiver wording in English and Kiswahili.

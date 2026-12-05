@@ -11,6 +11,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.domain.VisitDetail;
 import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
@@ -18,6 +20,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.TestRecord;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
+import org.smartregister.util.FormUtils;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -221,6 +224,121 @@ public class MotherMentorChildEidHeiActionHelperTest {
         MotherMentorMotherChildUtils.put(form, CHILD_EID_ARRIVED_AT_FACILITY, "no");
         helper.onPayloadReceived(helper.postProcess(form.toString()));
         assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, helper.evaluateStatusOnPayload());
+    }
+
+    @Test
+    public void savedSixWeekHeiReopensWithOneArtQuestionAndKeepsTheAnswerInBothLanguages() throws Exception {
+        assertSavedHeiReopens("json.form", "Advise the caregiver to take the child to the facility to start treatment (ART).");
+        assertSavedHeiReopens("json.form-sw", "Mshauri mlezi ampeleke mtoto kituoni kwa ajili ya kuanzishiwa matibabu (ART).");
+    }
+
+    private void assertSavedHeiReopens(String directory, String advice) throws Exception {
+        Helper helper = helper(directory, "referred", "breastfeeding", null);
+        when(helper.clinical.getChildDob()).thenReturn(helper.getServiceDate().minusDays(42));
+        Context locale = helper.context;
+        String key = CHILD_ART_STARTED + "_after_" + MAMA_HEI_TEST_RESULT;
+        BaseMotherMentorVisitAction action = heiAction(helper, helper.sourceForm, Collections.emptyMap());
+        JSONObject form = new JSONObject(action.getJsonPayload());
+        String date = helper.getServiceDate().toString("dd-MM-yyyy");
+        MotherMentorMotherChildUtils.put(form, CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+        MotherMentorMotherChildUtils.put(form, CHILD_EID_FACILITY_ARRIVAL_DATE, date);
+        MotherMentorMotherChildUtils.put(form, CHILD_EID_TEST_TYPE, "six_weeks");
+        MotherMentorMotherChildUtils.put(form, MAMA_HEI_TEST_DONE, "yes");
+        MotherMentorMotherChildUtils.put(form, MAMA_HEI_TEST_DATE, date);
+        MotherMentorMotherChildUtils.put(form, MAMA_HEI_TEST_RESULT, "positive");
+        MotherMentorMotherChildUtils.put(form, key, "no");
+        MotherMentorMotherChildUtils.put(form, MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+        MotherMentorMotherChildUtils.put(form, MTOTO_CONFIRMATORY_RESULT, "pending");
+        assertArtFields(form, key, advice);
+        action.setJsonPayload(form.toString());
+        assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, action.getActionStatus());
+        String saved = action.getJsonPayload();
+        assertEquals("no", value(new JSONObject(saved), CHILD_ART_STARTED));
+
+        helper.onJsonFormLoaded(saved, locale, Collections.emptyMap());
+        JSONObject reopened = new JSONObject(helper.getPreProcessed());
+        assertArtFields(reopened, key, advice);
+        assertEquals("no", value(reopened, key));
+        assertEquals("pending", value(reopened, MTOTO_CONFIRMATORY_RESULT));
+        assertEquals(date, value(reopened, MAMA_HEI_TEST_DATE));
+        assertEquals(date, value(reopened, CHILD_EID_FACILITY_ARRIVAL_DATE));
+
+        // Also accept a draft that was prepared twice by the old code.
+        JSONArray fields = reopened.getJSONObject("step1").getJSONArray("fields");
+        for (String oldKey : Arrays.asList(CHILD_ART_STARTED, key, key + "_advice")) {
+            JSONObject duplicate = new JSONObject(MotherMentorMotherChildUtils.field(reopened, oldKey).toString());
+            fields.put(duplicate.put("value", ""));
+        }
+        action.setJsonPayload(reopened.toString());
+        JSONObject repaired = new JSONObject(action.getJsonPayload());
+        assertArtFields(repaired, key, advice);
+        assertEquals("no", value(repaired, CHILD_ART_STARTED));
+        assertEquals("no", value(repaired, key));
+        assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, action.getActionStatus());
+
+        Map<String, List<VisitDetail>> details = new HashMap<>();
+        for (String field : Arrays.asList(MTOTO_RETURN_FLOW, MTOTO_RUFAA_STATE_BEFORE,
+                CHILD_EID_ARRIVED_AT_FACILITY, CHILD_EID_FACILITY_ARRIVAL_DATE, CHILD_EID_TEST_TYPE,
+                MAMA_HEI_TEST_DONE, MAMA_HEI_TEST_DATE, MAMA_HEI_TEST_RESULT,
+                MTOTO_CONFIRMATORY_TEST_DONE, MTOTO_CONFIRMATORY_RESULT, CHILD_ART_STARTED)) {
+            VisitDetail detail = new VisitDetail();
+            detail.setVisitKey(field);
+            detail.setVisitId("saved-visit");
+            String recorded = value(new JSONObject(saved), field);
+            detail.setDetails(field.endsWith("_date") ? helper.getServiceDate().toString() : recorded);
+            details.put(field, Collections.singletonList(detail));
+        }
+        Helper historyHelper = helper(directory, "referred", "breastfeeding", null);
+        when(historyHelper.clinical.getChildDob()).thenReturn(helper.getServiceDate().minusDays(42));
+        FormUtils priorForms = ReflectionHelpers.getStaticField(FormUtils.class, "instance");
+        MotherMentorLibrary priorLibrary = ReflectionHelpers.getStaticField(MotherMentorLibrary.class, "instance");
+        FormUtils formUtils = mock(FormUtils.class);
+        when(formUtils.getFormJson("mothermentor_child_eid_hei")).thenReturn(new JSONObject(historyHelper.sourceForm));
+        MotherMentorLibrary library = mock(MotherMentorLibrary.class);
+        when(library.getSaveDateFormat()).thenReturn("yyyy-MM-dd");
+        when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
+        ReflectionHelpers.setStaticField(FormUtils.class, "instance", formUtils);
+        ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", library);
+        BaseMotherMentorVisitAction edit;
+        try {
+            edit = heiAction(historyHelper, null, details);
+        } finally {
+            ReflectionHelpers.setStaticField(FormUtils.class, "instance", priorForms);
+            ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", priorLibrary);
+        }
+        historyHelper.onJsonFormLoaded(edit.getJsonPayload(), locale, details);
+        JSONObject edited = new JSONObject(historyHelper.getPreProcessed());
+        assertArtFields(edited, key, advice);
+        assertEquals("no", value(edited, key));
+        assertEquals("pending", value(edited, MTOTO_CONFIRMATORY_RESULT));
+        edit.setJsonPayload(edited.toString());
+        assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, edit.getActionStatus());
+    }
+
+    private BaseMotherMentorVisitAction heiAction(Helper helper, String form, Map<String, List<VisitDetail>> details)
+            throws Exception {
+        return new BaseMotherMentorVisitAction.Builder(helper.context, "HEI")
+                .withFormName("mothermentor_child_eid_hei").withJsonPayload(form)
+                .withDetails(details).withHelper(helper).build();
+    }
+
+    private static void assertArtFields(JSONObject form, String key, String advice) throws Exception {
+        JSONArray fields = form.getJSONObject("step1").getJSONArray("fields");
+        for (String field : Arrays.asList(CHILD_ART_STARTED, key, key + "_advice")) {
+            int count = 0;
+            for (int i = 0; i < fields.length(); i++) {
+                if (field.equals(fields.getJSONObject(i).getString("key"))) count++;
+            }
+            assertEquals(field, 1, count);
+        }
+        JSONObject question = MotherMentorMotherChildUtils.field(form, key);
+        assertEquals("native_radio", question.getString("type"));
+        assertTrue(question.getJSONObject("v_required").getBoolean("value"));
+        JSONObject note = MotherMentorMotherChildUtils.field(form, key + "_advice");
+        assertEquals("toaster_notes", note.getString("type"));
+        assertEquals("info", note.getString("toaster_type"));
+        assertEquals(advice, note.getString("text"));
+        assertFalse(note.has("v_required"));
     }
 
     private Helper helper(String directory, String state, String breastfeeding, LocalDate weaning) throws Exception {
