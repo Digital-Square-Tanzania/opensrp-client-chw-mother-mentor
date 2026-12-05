@@ -4,6 +4,15 @@ Notable changes to the Mother Mentor Android library are recorded here.
 Versions below are Maven snapshot coordinates; `VERSION_CODE` is the library's
 Android version code.
 
+## Unreleased
+
+### Fixed
+
+- Show the blue ART advice prompt after a positive Mama Kadi child test and an
+  ART No answer at birth, six weeks, nine months, three months after weaning,
+  and 18 months. Use the caregiver wording in English and Kiswahili.
+  [CHW #1286](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1286)
+
 ## 1.0.1-SNAPSHOT — 2026-12-05
 
 Release the verified Mother Mentor UAT fixes with version code 82. Earlier

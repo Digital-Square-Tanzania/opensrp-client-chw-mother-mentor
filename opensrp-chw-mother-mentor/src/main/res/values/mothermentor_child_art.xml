@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="mothermentor_child_art_started">Has the child started treatment (ART)?</string>
-    <string name="mothermentor_child_art_mother">Advise the mother to take the child to the facility to start treatment (ART).</string>
+    <item type="string" name="mothermentor_child_art_mother">@string/mothermentor_child_art_caregiver</item>
     <string name="mothermentor_child_art_caregiver">Advise the caregiver to take the child to the facility to start treatment (ART).</string>
 </resources>

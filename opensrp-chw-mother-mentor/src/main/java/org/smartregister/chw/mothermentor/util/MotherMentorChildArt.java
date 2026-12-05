@@ -74,8 +74,9 @@ public final class MotherMentorChildArt {
         return questions;
     }
 
+    /** The legacy wording flag is kept for callers compiled against this helper. */
     public static void prepareVisit(JSONObject form, Context context, List<Question> questions,
-            boolean caregiver, String saved) throws JSONException {
+            boolean legacyCaregiverWording, String saved) throws JSONException {
         if (context == null) return;
         JSONObject step = form.getJSONObject("step1");
         JSONArray fields = step.getJSONArray("fields");
@@ -90,7 +91,7 @@ public final class MotherMentorChildArt {
                 String condition = question.condition();
                 if (question.anchor.equals(field.optString("key"))) {
                     for (String previous : earlier) condition += " && !(" + previous + ")";
-                    addQuestion(ordered, context, question.key(), condition, caregiver,
+                    addQuestion(ordered, context, question.key(), condition,
                             question == active ? answer(saved) : "", false);
                     break;
                 }
@@ -100,10 +101,10 @@ public final class MotherMentorChildArt {
         step.put("fields", ordered.put(field(CHILD_ART_STARTED, "hidden", true)));
     }
 
-    public static void prepareResult(JSONObject form, Context context, boolean caregiver,
+    /** Both profile actions use the same advice while retaining the existing method signature. */
+    public static void prepareResult(JSONObject form, Context context, boolean legacyCaregiverWording,
             String prior, String state, String saved) throws JSONException {
         if ("yes".equals(prior) || !MotherMentorChildEidReturnVisit.AWAITING_RESULT.equals(state)) return;
-        // The same template serves both profile actions. Each supplies its own wording and child context.
         JSONObject step = form.getJSONObject("step1");
         JSONArray fields = step.getJSONArray("fields");
         JSONArray ordered = new JSONArray();
@@ -113,7 +114,7 @@ public final class MotherMentorChildArt {
             if (MTOTO_RECEIVED_RESULT.equals(field.optString("key"))) {
                 addQuestion(ordered, context, CHILD_ART_STARTED,
                         "step1_" + MTOTO_RUFAA_STATE_BEFORE + " == 'awaiting_result' && step1_"
-                                + MTOTO_RECEIVED_RESULT + " == 'positive'", caregiver, answer(saved), true);
+                                + MTOTO_RECEIVED_RESULT + " == 'positive'", answer(saved), true);
             }
         }
         step.put("fields", ordered);
@@ -140,7 +141,7 @@ public final class MotherMentorChildArt {
     }
 
     private static void addQuestion(JSONArray fields, Context context, String key, String condition,
-            boolean caregiver, String saved, boolean stored) throws JSONException {
+            String saved, boolean stored) throws JSONException {
         String label = context.getString(R.string.mothermentor_child_art_started);
         JSONArray options = new JSONArray();
         for (String value : new String[] {"yes", "no"}) {
@@ -152,8 +153,8 @@ public final class MotherMentorChildArt {
                 .put("options", options).put("v_required", new JSONObject().put("value", true).put("err", label))
                 .put("relevance", relevance(key, condition)));
         String note = key + "_advice";
-        int advice = caregiver ? R.string.mothermentor_child_art_caregiver : R.string.mothermentor_child_art_mother;
-        fields.put(field(note, "label", false).put("text", context.getString(advice))
+        fields.put(field(note, "toaster_notes", false).put("toaster_type", "info")
+                .put("text", context.getString(R.string.mothermentor_child_art_caregiver))
                 .put("relevance", relevance(note, condition + " && step1_" + key + " == 'no'")));
     }
 
