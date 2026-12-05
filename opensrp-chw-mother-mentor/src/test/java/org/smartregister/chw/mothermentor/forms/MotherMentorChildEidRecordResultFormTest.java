@@ -131,6 +131,32 @@ public class MotherMentorChildEidRecordResultFormTest {
         }
     }
 
+    @Test
+    public void eligibleStandaloneConfirmationShowsThePendingToastInBothLanguages() throws Exception {
+        String note = MTOTO_CONFIRMATORY_RESULT + "_pending_note";
+        for (Locale locale : LOCALES) {
+            ResultForm form = new ResultForm(locale, "six_weeks", AWAITING_CONFIRM, null);
+            form.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
+            assertEquals("sw".equals(locale.getLanguage()) ? "Fuatilia majibu ya kipimo cha mtoto kituoni."
+                    : "Follow up the child's test result at the facility.", form.field(note).getString("text"));
+            assertEquals("toaster_notes", form.field(note).getString("type"));
+            assertEquals("info", form.field(note).getString("toaster_type"));
+            assertEquals("ui_only", form.field(note).getString("openmrs_entity"));
+            assertFalse(form.field(note).has("v_required"));
+            for (String answer : new String[] {"negative", "positive", "pending"}) {
+                form.field(MTOTO_CONFIRMATORY_RESULT).put("value", answer);
+                assertEquals("pending".equals(answer), form.relevant(note));
+            }
+            ResultForm finalTest = new ResultForm(locale, "miezi18", AWAITING_CONFIRM, null);
+            finalTest.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
+            finalTest.field(MTOTO_CONFIRMATORY_RESULT).put("value", "pending");
+            assertFalse(finalTest.relevant(note));
+            ResultForm documented = new ResultForm(locale, "six_weeks", AWAITING_CONFIRM, CONFIRMATION_DATE);
+            documented.field(MTOTO_CONFIRMATORY_RESULT).put("value", "pending");
+            assertFalse(documented.relevant(note));
+        }
+    }
+
     private static final class ResultForm {
         private final JSONObject form;
         private final Context context;

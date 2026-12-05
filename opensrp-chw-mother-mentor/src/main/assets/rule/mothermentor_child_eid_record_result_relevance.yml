@@ -26,3 +26,10 @@ priority: 1
 condition: "((step1_mtoto_rufaa_state_before == 'awaiting_confirm' && step1_child_eid_confirmation_sample_documented == 'yes') || ((step1_mtoto_rufaa_state_before == 'awaiting_confirm' || (step1_mtoto_rufaa_state_before == 'awaiting_result' && step1_mtoto_received_result == 'positive')) && step1_mtoto_confirmatory_test_done == 'yes')) && step1_mtoto_confirmatory_result == 'positive'"
 actions:
   - "isRelevant = true"
+---
+name: step1_mtoto_confirmatory_result_pending_note
+description: Prompt to follow up the pending child confirmation result
+priority: 1
+condition: "((step1_mtoto_rufaa_state_before == 'awaiting_confirm' && step1_child_eid_confirmation_sample_documented == 'yes') || ((step1_mtoto_rufaa_state_before == 'awaiting_confirm' || (step1_mtoto_rufaa_state_before == 'awaiting_result' && step1_mtoto_received_result == 'positive')) && step1_mtoto_confirmatory_test_done == 'yes')) && step1_mtoto_confirmatory_result == 'pending' && step1_child_eid_confirmation_sample_documented != 'yes' && step1_mtoto_pending_test != 'eighteen_months' && step1_mtoto_pending_test != 'miezi18'"
+actions:
+  - "isRelevant = true"
