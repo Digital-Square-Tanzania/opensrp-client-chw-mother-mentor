@@ -27,6 +27,10 @@ The Mother Mentor re-test batch uses `1.0.4-SNAPSHOT` (code 85).
 
 ### Fixed
 
+- Save and show a standalone confirmed Positive Child EID result with its
+  own recorded date, alongside the earlier Pending History entry.
+  [CHW #1289](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1289)
+
 - Keep one ART question and advice note when a Child EID HEI form is reopened
   or edited. Preserve the selected ART answer. [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
 
