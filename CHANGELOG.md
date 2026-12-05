@@ -6,7 +6,18 @@ Android version code.
 
 ## Unreleased
 
+The Mother Mentor re-test batch uses `1.0.2-SNAPSHOT` (code 83).
+[UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434)
+
 ### Changed
+
+- Remove the redundant HEI format note when the mother's CTC number is known.
+  [CHW #1285](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1285)
+- Show blue ART linkage advice after a positive child confirmation in Mama
+  Kadi and Mtoto EID, including standalone results.
+  [CHW #1289](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1289)
+- Use child-specific breastfeeding wording in English and Kiswahili.
+  [CHW #1290](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1290)
 
 - Show a blue follow-up prompt directly below a pending child HIV test or
   confirmation result in Mama Kadi and Mtoto EID, in English and Kiswahili.
