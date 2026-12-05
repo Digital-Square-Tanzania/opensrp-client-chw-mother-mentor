@@ -32,6 +32,7 @@ public final class MotherMentorChildEidResultForm {
                 MotherMentorChildEidLabels.test(context, stageCode));
         MotherMentorMotherChildUtils.put(form, "child_eid_result_sample_date_label",
                 MotherMentorMotherPregnancyUtils.displayDate(displayedDate));
+        MotherMentorChildResultPrompt.addConfirmationNotes(form, context, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
         if (documentedConfirmation || MotherMentorHeiSchedule.Stage.fromCode(stageCode)
                 == MotherMentorHeiSchedule.Stage.EIGHTEEN_MONTHS) {
             JSONArray options = MotherMentorMotherChildUtils.field(form, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT)

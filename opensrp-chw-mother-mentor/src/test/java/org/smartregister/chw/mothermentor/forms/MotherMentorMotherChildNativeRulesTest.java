@@ -158,6 +158,57 @@ public class MotherMentorMotherChildNativeRulesTest {
         }
     }
 
+    @Test
+    public void confirmedPositiveAdviceUsesTheActiveBirthOrRoutineConfirmationAndIsDisplayOnly() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Context context = RuntimeEnvironment.getApplication();
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            NativeForm form = new NativeForm("sw".equals(language) ? "json.form-sw" : "json.form",
+                    context.createConfigurationContext(config));
+            String expected = "sw".equals(language) ? "Hakikisha mtoto ameunganishwa na huduma za ART."
+                    : "Make sure the child is linked to ART services.";
+            form.answer(MAMA_CHILD_PATH, "true");
+            form.answer(MAMA_CHILD_STATUS, "alive");
+            form.form.put(MotherMentorDeliveryChildren.NUMBER, 2);
+            form.answer(MAMA_BIRTH_TEST_REQUIRED, "true");
+            form.answer(MAMA_BIRTH_TEST_DONE, "yes");
+            form.answer(MAMA_BIRTH_TEST_RESULT, "positive");
+            form.answer(MAMA_BIRTH_TEST_CONFIRMATION_DONE, "yes");
+            assertConfirmationToast(form, MAMA_BIRTH_TEST_CONFIRMATION_RESULT, expected);
+
+            form.answer(MAMA_HEI_TEST_DONE, "yes");
+            form.answer(MAMA_HEI_TEST_RESULT, "positive");
+            form.answer(MAMA_HEI_CONFIRMATORY_TEST_DONE, "yes");
+            for (Stage stage : new Stage[] {Stage.SIX_WEEKS, Stage.NINE_MONTHS, Stage.AFTER_WEANING,
+                    Stage.EIGHTEEN_MONTHS}) {
+                form.answer(MAMA_HEI_DUE_TESTS, new JSONArray().put(stage.getCode()).toString());
+                form.answer(MAMA_HEI_TEST_TYPE, stage.getCode());
+                assertConfirmationToast(form, MAMA_HEI_CONFIRMATORY_RESULT, expected);
+            }
+            form.answer(MAMA_CHILD_STATUS, "deceased");
+            assertFalse(form.relevant(MAMA_HEI_CONFIRMATORY_RESULT + "_confirmed_positive_note"));
+            assertFalse(form.relevant(MAMA_BIRTH_TEST_CONFIRMATION_RESULT + "_confirmed_positive_note"));
+        }
+    }
+
+    private void assertConfirmationToast(NativeForm form, String result, String text) throws Exception {
+        String note = result + "_confirmed_positive_note";
+        JSONObject field = FormUtils.getFieldFromForm(form.form, note);
+        assertEquals("toaster_notes", field.getString("type"));
+        assertEquals("info", field.getString("toaster_type"));
+        assertEquals("ui_only", field.getString("openmrs_entity"));
+        assertEquals(text, field.getString("text"));
+        assertFalse(field.has("v_required"));
+        for (String answer : new String[] {"", "negative", "pending", "positive"}) {
+            form.answer(result, answer);
+            assertEquals("positive".equals(answer), form.relevant(note));
+        }
+        Map<String, String> stored = MotherMentorDeliveryChildren.actionValues(form.form);
+        assertEquals("positive", stored.get(MotherMentorDeliveryChildren.observationKey(2, result)));
+        assertFalse(stored.containsKey(MotherMentorDeliveryChildren.observationKey(2, note)));
+    }
+
     private void assertPendingToast(NativeForm form, String result, String note, String text) throws Exception {
         JSONObject field = FormUtils.getFieldFromForm(form.form, note);
         assertEquals("toaster_notes", field.getString("type"));
@@ -169,7 +220,8 @@ public class MotherMentorMotherChildNativeRulesTest {
         int count = 0;
         for (int i = 1; i < fields.length(); i++) {
             if (note.equals(fields.getJSONObject(i).getString("key"))) {
-                assertEquals(result, fields.getJSONObject(i - 1).getString("key"));
+                int offset = result.equals(MAMA_BIRTH_TEST_RESULT) || result.equals(MAMA_HEI_TEST_RESULT) ? 1 : 2;
+                assertEquals(result, fields.getJSONObject(i - offset).getString("key"));
                 count++;
             }
         }
@@ -201,6 +253,8 @@ public class MotherMentorMotherChildNativeRulesTest {
             if (locale != null) {
                 MotherMentorChildResultPrompt.addPendingNotes(form, locale, MAMA_BIRTH_TEST_RESULT,
                         MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_TEST_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
+                MotherMentorChildResultPrompt.addConfirmationNotes(form, locale,
+                        MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
             }
             activity = Robolectric.buildActivity(JsonFormActivity.class).get();
             ReflectionHelpers.setField(activity, "mJSONObject", form);

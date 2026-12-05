@@ -90,6 +90,29 @@ public class MotherMentorChildEidHeiUiTest {
     }
 
     @Test
+    public void confirmedPositiveVisitKeepsTheOutcomeAndClearsTheGreyAdviceField() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Fixture tested = new Fixture(language, "referred");
+            tested.put(MTOTO_RETURN_FLOW, "1");
+            tested.put(CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+            tested.put(CHILD_EID_FACILITY_ARRIVAL_DATE, "2026-10-01");
+            tested.put(MAMA_HEI_TEST_DONE, "yes");
+            tested.put(CHILD_EID_TEST_TYPE, "nine_months");
+            tested.put(MAMA_HEI_TEST_DATE, "2026-10-01");
+            tested.put(MAMA_HEI_TEST_RESULT, "positive");
+            tested.put(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            tested.put(MTOTO_CONFIRMATORY_RESULT, "positive");
+            tested.put(MTOTO_RETURN_RESULT_NOTE, "previous advice");
+            tested.refresh();
+            assertEquals("", tested.value(MTOTO_RETURN_RESULT_NOTE));
+            assertEquals(MotherMentorChildEidReturnVisit.Outcome.CONFIRMED_POSITIVE,
+                    MotherMentorChildEidReturnVisit.evaluate(MotherMentorMotherChildUtils.values(tested.form),
+                            new LocalDate(2026, 1, 1), new LocalDate(2026, 10, 1), Collections.emptyMap(),
+                            "referred").outcome);
+        }
+    }
+
+    @Test
     public void missedAttendanceAndNegativeResultShowNoDeveloperMessageInEitherLanguage() throws Exception {
         for (String language : new String[] {"en", "sw"}) {
             Fixture missed = new Fixture(language, "referred");

@@ -166,6 +166,47 @@ public class MotherMentorChildArtTest {
         }
     }
 
+    @Test
+    public void mamaKadiAwaitedConfirmationShowsTheLocalizedLinkageToastAndCanSave() throws Exception {
+        Stage stage = Stage.SIX_WEEKS;
+        LocalDate date = new LocalDate(2026, 11, 20);
+        String result = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.RESULT);
+        String received = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.RECEIVED);
+        String done = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.CONFIRMATION_DONE);
+        String confirmation = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.CONFIRMATION);
+        String note = confirmation + "_confirmed_positive_note";
+        for (String language : new String[] {"en", "sw"}) {
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            Context locale = context.createConfigurationContext(config);
+            for (boolean awaitingConfirmation : new boolean[] {false, true}) {
+                List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(
+                        new MotherMentorMotherResultEvent.PendingTest("synthetic", stage, date, awaitingConfirmation));
+                JSONObject form = form("sw".equals(language) ? "json.form-sw" : "json.form", "mothermentor_visit_child");
+                MotherMentorAwaitedResults.append(locale, form, samples, Collections.emptyMap());
+                set(form, MAMA_CHILD_STATUS, "alive");
+                set(form, received, "yes");
+                if (!awaitingConfirmation) {
+                    set(form, result, "positive");
+                    set(form, done, "yes");
+                }
+                assertArtToast(form, note, "sw".equals(language) ? "Hakikisha mtoto ameunganishwa na huduma za ART."
+                        : "Make sure the child is linked to ART services.");
+                assertEquals(index(form, confirmation) + (awaitingConfirmation ? 1 : 2), index(form, note));
+                for (String answer : new String[] {"", "negative", "pending", "positive"}) {
+                    set(form, confirmation, answer);
+                    assertEquals("positive".equals(answer), relevant(form, note));
+                }
+                Map<String, String> values = MotherMentorMotherChildUtils.values(form);
+                assertTrue(MotherMentorAwaitedResults.isComplete(samples, values, date));
+                assertEquals("positive", values.get(confirmation));
+                assertFalse(MotherMentorDeliveryChildren.actionValues(form).containsKey(note));
+                set(form, received, "no");
+                assertFalse(relevant(form, note));
+            }
+        }
+    }
+
     private static void assertArtToast(JSONObject form, String note, String text) throws Exception {
         JSONObject advice = field(form, note);
         assertEquals("toaster_notes", advice.getString("type"));

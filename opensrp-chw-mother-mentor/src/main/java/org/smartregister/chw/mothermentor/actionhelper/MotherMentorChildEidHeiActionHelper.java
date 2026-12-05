@@ -200,6 +200,8 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
                         savedArtAnswer);
                 MotherMentorChildResultPrompt.addPendingNotes(form, context, DBConstants.KEY.MAMA_HEI_TEST_RESULT,
                         DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
+                MotherMentorChildResultPrompt.addConfirmationNotes(form, context,
+                        DBConstants.KEY.MAMA_HEI_TEST_RESULT, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
             } else {
                 MotherMentorChildArt.captureVisit(form, artQuestions);
             }

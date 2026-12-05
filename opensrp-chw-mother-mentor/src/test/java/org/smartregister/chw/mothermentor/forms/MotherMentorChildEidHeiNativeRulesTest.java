@@ -286,6 +286,64 @@ public class MotherMentorChildEidHeiNativeRulesTest {
         }
     }
 
+    @Test
+    public void confirmedPositiveAdviceAppearsOnlyBesideAnActiveConfirmationInBothLanguages() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Context context = RuntimeEnvironment.getApplication();
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            NativeForm form = new NativeForm("sw".equals(language) ? "json.form-sw" : "json.form",
+                    "mothermentor_child_eid_hei", RULES, context.createConfigurationContext(config));
+            form.answer(MTOTO_RETURN_FLOW, "1");
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "referred");
+            form.answer(CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+            form.answer(MAMA_HEI_TEST_DONE, "yes");
+            form.answer(MAMA_HEI_DUE_TESTS, "[\"nine_months\"]");
+            form.answer(CHILD_EID_TEST_TYPE, "nine_months");
+            form.answer(MAMA_HEI_TEST_RESULT, "positive");
+            assertFalse(form.relevant(MAMA_HEI_TEST_RESULT + "_confirmed_positive_note"));
+            form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            assertConfirmationToast(form, MTOTO_CONFIRMATORY_RESULT, language);
+            form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "no");
+            assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT + "_confirmed_positive_note"));
+
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "confirmation_referred");
+            form.answer(MTOTO_RUFAA_TEST, "at_birth");
+            assertConfirmationToast(form, MAMA_HEI_TEST_RESULT, language);
+            assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT + "_confirmed_positive_note"));
+
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
+            form.answer(MTOTO_RESULT_RECEIVED, "yes");
+            form.answer(MTOTO_RECEIVED_RESULT, "positive");
+            form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            assertConfirmationToast(form, MTOTO_CONFIRMATORY_RESULT, language);
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_confirm");
+            assertConfirmationToast(form, MTOTO_CONFIRMATORY_RESULT, language);
+        }
+    }
+
+    private void assertConfirmationToast(NativeForm form, String result, String language) throws Exception {
+        String note = result + "_confirmed_positive_note";
+        JSONObject field = form.field(note);
+        assertEquals("sw".equals(language) ? "Hakikisha mtoto ameunganishwa na huduma za ART."
+                : "Make sure the child is linked to ART services.", field.getString("text"));
+        assertEquals("toaster_notes", field.getString("type"));
+        assertEquals("info", field.getString("toaster_type"));
+        assertEquals("ui_only", field.getString("openmrs_entity"));
+        assertFalse(field.has("v_required"));
+        JSONArray fields = form.form.getJSONObject("step1").getJSONArray("fields");
+        for (int i = 1; i < fields.length(); i++) {
+            if (note.equals(fields.getJSONObject(i).getString("key"))) {
+                assertEquals(result, fields.getJSONObject(i - 1).getString("key"));
+                break;
+            }
+        }
+        for (String answer : new String[] {"", "negative", "pending", "positive"}) {
+            form.answer(result, answer);
+            assertEquals("positive".equals(answer), form.relevant(note));
+        }
+    }
+
     private void assertPendingToast(NativeForm form, String result, String text) throws Exception {
         String note = MAMA_HEI_TEST_RESULT.equals(result) ? "mama_hei_test_pending_note" : result + "_pending_note";
         JSONObject field = form.field(note);
@@ -298,7 +356,8 @@ public class MotherMentorChildEidHeiNativeRulesTest {
         int count = 0;
         for (int i = 1; i < fields.length(); i++) {
             if (note.equals(fields.getJSONObject(i).getString("key"))) {
-                assertEquals(result, fields.getJSONObject(i - 1).getString("key"));
+                assertEquals(result, fields.getJSONObject(i - 2).getString("key"));
+                assertEquals(result + "_confirmed_positive_note", fields.getJSONObject(i - 1).getString("key"));
                 count++;
             }
         }
@@ -330,6 +389,8 @@ public class MotherMentorChildEidHeiNativeRulesTest {
             }
             if (locale != null) {
                 MotherMentorChildResultPrompt.addPendingNotes(form, locale, MAMA_HEI_TEST_RESULT, MTOTO_CONFIRMATORY_RESULT);
+                MotherMentorChildResultPrompt.addConfirmationNotes(form, locale,
+                        MAMA_HEI_TEST_RESULT, MTOTO_CONFIRMATORY_RESULT);
             }
             activity = Robolectric.buildActivity(JsonFormActivity.class).get();
             ReflectionHelpers.setField(activity, "mJSONObject", form);

@@ -23,7 +23,7 @@ public final class MotherMentorChildEidClosureDialog {
             boolean motherContinues, Runnable confirm, Runnable cancel) {
         String message = MotherMentorChildEidLabels.closedReason(context, exit.getStatus());
         if (exit == MotherMentorChildEidExit.E4) {
-            message += "\n" + context.getString(R.string.mothermentor_eid_return_confirm_positive);
+            message += "\n" + context.getString(R.string.mothermentor_child_confirmed_positive_art_linkage);
         }
         if (motherContinues) {
             message += "\n\n" + context.getString(R.string.mothermentor_eid_exit_mother_continues);

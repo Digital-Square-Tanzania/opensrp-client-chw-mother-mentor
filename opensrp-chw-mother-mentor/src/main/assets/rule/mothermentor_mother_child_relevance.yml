@@ -111,6 +111,13 @@ condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive
 actions:
   - "isRelevant = true"
 ---
+name: step1_mama_hei_confirmatory_result_confirmed_positive_note
+description: Prompt to link the child to ART services after positive confirmation
+priority: 1
+condition: "(step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_hei_test_done == 'yes' && step1_mama_hei_test_result == 'positive' && step1_mama_hei_due_tests != '[]' && step1_mama_hei_confirmatory_test_done == 'yes') && step1_mama_hei_confirmatory_result == 'positive'"
+actions:
+  - "isRelevant = true"
+---
 name: step1_mama_hei_confirmatory_result_pending_note
 description: Prompt to follow up the pending child test result
 priority: 1

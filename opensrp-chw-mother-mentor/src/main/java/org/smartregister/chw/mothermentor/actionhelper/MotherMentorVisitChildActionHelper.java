@@ -110,6 +110,8 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         MotherMentorChildArt.prepareVisit(form, context, artQuestions, false, answers.get(CHILD_ART_STARTED));
         MotherMentorChildResultPrompt.addPendingNotes(form, context, MAMA_BIRTH_TEST_RESULT,
                 MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_TEST_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
+        MotherMentorChildResultPrompt.addConfirmationNotes(form, context,
+                MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);
         if (entryHelper.canCarryWeaningDate(form) && cessation != null && child.getWeaningDate() != null) {
             MotherMentorMotherPregnancyUtils.showRecordedDate(

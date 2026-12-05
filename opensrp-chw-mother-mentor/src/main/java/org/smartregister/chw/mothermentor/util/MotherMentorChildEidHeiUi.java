@@ -173,7 +173,7 @@ public final class MotherMentorChildEidHeiUi {
             boolean pendingSelected = "pending".equals(prepared.get(DBConstants.KEY.MAMA_HEI_TEST_RESULT))
                     || "pending".equals(prepared.get(DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT));
             MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MTOTO_RETURN_RESULT_NOTE,
-                    pendingSelected ? "" : returnNote(context, prepared, dob, day, tests));
+                    pendingSelected ? "" : returnNote(context, prepared, dob, day, tests, false));
         }
         MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MAMA_CHILD_AGE_NOTE,
                 age(context, dob, day));
@@ -285,6 +285,11 @@ public final class MotherMentorChildEidHeiUi {
 
     public static String returnNote(Context context, Map<String, String> values, LocalDate dob,
             LocalDate day, Map<Stage, TestRecord> tests) {
+        return returnNote(context, values, dob, day, tests, true);
+    }
+
+    private static String returnNote(Context context, Map<String, String> values, LocalDate dob,
+            LocalDate day, Map<Stage, TestRecord> tests, boolean showConfirmedPositive) {
         if (context == null) return "";
         String priorState = values.get(DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE);
         if ((MotherMentorChildEidReturnVisit.REFERRED.equals(priorState) || CONFIRMATION_REFERRED.equals(priorState))
@@ -302,7 +307,9 @@ public final class MotherMentorChildEidHeiUi {
             case TESTED_NEGATIVE: return context.getString(R.string.mothermentor_eid_negative);
             case CONFIRMATORY_NEGATIVE: return context.getString(R.string.mothermentor_eid_return_confirm_negative);
             case GRADUATED: return context.getString(R.string.mothermentor_eid_return_graduation);
-            case CONFIRMED_POSITIVE: return context.getString(R.string.mothermentor_eid_return_confirm_positive);
+            case CONFIRMED_POSITIVE:
+                return showConfirmedPositive
+                        ? context.getString(R.string.mothermentor_child_confirmed_positive_art_linkage) : "";
             default:
                 if (MotherMentorChildEidReturnVisit.AWAITING_RESULT.equals(result.nextState)) {
                     return context.getString(R.string.mothermentor_eid_return_wait_result);

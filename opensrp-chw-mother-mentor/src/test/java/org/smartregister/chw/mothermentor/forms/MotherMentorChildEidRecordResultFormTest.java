@@ -107,6 +107,30 @@ public class MotherMentorChildEidRecordResultFormTest {
         }
     }
 
+    @Test
+    public void confirmedPositiveAdviceCoversDocumentedAndSameVisitConfirmationsInBothLanguages() throws Exception {
+        String note = MTOTO_CONFIRMATORY_RESULT + "_confirmed_positive_note";
+        for (Locale locale : LOCALES) {
+            for (String state : new String[] {AWAITING_CONFIRM, AWAITING_RESULT}) {
+                ResultForm form = new ResultForm(locale, "six_weeks", state, CONFIRMATION_DATE);
+                assertFalse(form.relevant(note));
+                if (AWAITING_RESULT.equals(state)) {
+                    form.field(MTOTO_RECEIVED_RESULT).put("value", "positive");
+                    form.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
+                }
+                assertEquals("sw".equals(locale.getLanguage()) ? "Hakikisha mtoto ameunganishwa na huduma za ART."
+                        : "Make sure the child is linked to ART services.", form.field(note).getString("text"));
+                assertEquals("toaster_notes", form.field(note).getString("type"));
+                assertEquals("info", form.field(note).getString("toaster_type"));
+                assertFalse(form.field(note).has("v_required"));
+                for (String answer : new String[] {"negative", "pending", "positive"}) {
+                    form.field(MTOTO_CONFIRMATORY_RESULT).put("value", answer);
+                    assertEquals("positive".equals(answer), form.relevant(note));
+                }
+            }
+        }
+    }
+
     private static final class ResultForm {
         private final JSONObject form;
         private final Context context;
