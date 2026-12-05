@@ -244,7 +244,7 @@
         "options": [
           {
             "key": "breastfeeding",
-            "text": "Breastfeeding",
+            "text": "Is breastfed",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "breastfeeding",
             "openmrs_entity_parent": ""
@@ -258,7 +258,7 @@
           },
           {
             "key": "not_breastfeeding",
-            "text": "Stopped breastfeeding",
+            "text": "Has stopped breastfeeding (weaned)",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "not_breastfeeding",
             "openmrs_entity_parent": ""
