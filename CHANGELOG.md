@@ -12,6 +12,9 @@ Android version code.
   ART No answer at birth, six weeks, nine months, three months after weaning,
   and 18 months. Use the caregiver wording in English and Kiswahili.
   [CHW #1286](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1286)
+- Show the same blue ART advice prompt in Mtoto EID when the child has a
+  positive screening result and the caregiver answers ART No.
+  [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
 
 ## 1.0.1-SNAPSHOT — 2026-12-05
 

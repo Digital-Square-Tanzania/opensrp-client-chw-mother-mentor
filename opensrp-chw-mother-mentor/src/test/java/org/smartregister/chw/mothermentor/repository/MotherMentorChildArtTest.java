@@ -227,6 +227,73 @@ public class MotherMentorChildArtTest {
     }
 
     @Test
+    public void childEidShowsLocalizedArtToastBelowEachPositiveScreeningQuestion() throws Exception {
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        config.setLocale(new Locale("sw"));
+        Context swahili = context.createConfigurationContext(config);
+        verifyChildEidArtToasts(context, "json.form", false,
+                "Advise the caregiver to take the child to the facility to start treatment (ART).");
+        verifyChildEidArtToasts(swahili, "json.form-sw", true,
+                "Mshauri mlezi ampeleke mtoto kituoni kwa ajili ya kuanzishiwa matibabu (ART).");
+    }
+
+    private void verifyChildEidArtToasts(Context locale, String assetDirectory, boolean directEnrollment,
+            String text) throws Exception {
+        List<MotherMentorChildArt.Question> questions = MotherMentorChildArt.eidQuestions("");
+
+        JSONObject referred = form(assetDirectory, "mothermentor_child_eid_hei");
+        set(referred, MTOTO_RETURN_FLOW, "1");
+        set(referred, MTOTO_RUFAA_STATE_BEFORE, "referred");
+        set(referred, CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+        set(referred, MAMA_HEI_TEST_DONE, "yes");
+        set(referred, CHILD_EID_TEST_TYPE, Stage.SIX_WEEKS.getCode());
+        set(referred, MAMA_HEI_DUE_TESTS, new JSONArray().put(Stage.SIX_WEEKS.getCode()).toString());
+        MotherMentorChildArt.prepareVisit(referred, locale, questions, directEnrollment, "");
+        verifyChildEidArtToast(referred, questions, MAMA_HEI_TEST_RESULT, text);
+
+        JSONObject awaited = form(assetDirectory, "mothermentor_child_eid_hei");
+        set(awaited, MTOTO_RETURN_FLOW, "1");
+        set(awaited, MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
+        set(awaited, MTOTO_RESULT_RECEIVED, "yes");
+        MotherMentorChildArt.prepareVisit(awaited, locale, questions, directEnrollment, "");
+        verifyChildEidArtToast(awaited, questions, MTOTO_RECEIVED_RESULT, text);
+
+        JSONObject finalTest = form(assetDirectory, "mothermentor_child_eid_hei");
+        set(finalTest, CHILD_EID_TEST_TYPE, Stage.EIGHTEEN_MONTHS.getCode());
+        set(finalTest, CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+        set(finalTest, CHILD_EID_FINAL_HIV_TEST_DONE, "yes");
+        MotherMentorChildArt.prepareVisit(finalTest, locale, questions, directEnrollment, "");
+        verifyChildEidArtToast(finalTest, questions, CHILD_EID_FINAL_HIV_RESULT, text);
+    }
+
+    private void verifyChildEidArtToast(JSONObject form, List<MotherMentorChildArt.Question> questions,
+            String result, String text) throws Exception {
+        String art = after(result);
+        String note = art + "_advice";
+        set(form, result, "positive");
+        assertTrue(relevant(form, art));
+        assertFalse(relevant(form, note));
+        set(form, art, "no");
+        assertTrue(relevant(form, note));
+        assertEquals(index(form, result) + 1, index(form, art));
+        assertEquals(index(form, art) + 1, index(form, note));
+        assertArtToast(form, note, text);
+        assertTrue(MotherMentorChildArt.captureVisit(form, questions));
+        assertEquals("no", field(form, CHILD_ART_STARTED).getString("value"));
+
+        set(form, art, "yes");
+        assertFalse(relevant(form, note));
+        for (String otherResult : new String[] {"negative", "pending"}) {
+            set(form, art, "no");
+            set(form, result, otherResult);
+            assertFalse(relevant(form, art));
+            assertFalse(relevant(form, note));
+            assertTrue(MotherMentorChildArt.captureVisit(form, questions));
+            assertEquals("", field(form, CHILD_ART_STARTED).getString("value"));
+        }
+    }
+
+    @Test
     public void replayRepeatsNoUntilYesAndRestoreOnlyUsesTheCurrentVisitAnswer() throws Exception {
         String prior = MotherMentorChildArt.replay("", "no");
         assertEquals("no", MotherMentorChildArt.replay(prior, ""));
