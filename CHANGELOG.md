@@ -6,6 +6,12 @@ Android version code.
 
 ## Unreleased
 
+### Changed
+
+- Show a blue follow-up prompt directly below a pending child HIV test or
+  confirmation result in Mama Kadi and Mtoto EID, in English and Kiswahili.
+  [CHW #1288](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1288)
+
 ### Fixed
 
 - Show the blue ART advice prompt after a positive Mama Kadi child test and an

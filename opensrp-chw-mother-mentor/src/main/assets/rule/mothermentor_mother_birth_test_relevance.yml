@@ -47,3 +47,10 @@ priority: 1
 condition: "step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_birth_test_required == 'true' && step1_mama_birth_test_done == 'yes' && step1_mama_birth_test_result == 'positive' && step1_mama_birth_test_confirmation_done == 'yes'"
 actions:
   - "isRelevant = true"
+---
+name: step1_mama_birth_test_confirmation_result_pending_note
+description: Prompt to follow up the pending child test result
+priority: 1
+condition: "(step1_mama_child_path == 'true' && step1_mama_child_status == 'alive' && step1_mama_birth_test_required == 'true' && step1_mama_birth_test_done == 'yes' && step1_mama_birth_test_result == 'positive' && step1_mama_birth_test_confirmation_done == 'yes') && step1_mama_birth_test_confirmation_result == 'pending'"
+actions:
+  - "isRelevant = true"

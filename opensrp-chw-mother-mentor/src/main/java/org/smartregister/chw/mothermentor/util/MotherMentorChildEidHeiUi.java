@@ -170,8 +170,10 @@ public final class MotherMentorChildEidHeiUi {
             Map<String, String> prepared = MotherMentorMotherChildUtils.values(form);
             MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MTOTO_CONFIRMATION_RECEIVED,
                     MotherMentorChildEidReturnVisit.confirmationReceived(prepared));
+            boolean pendingSelected = "pending".equals(prepared.get(DBConstants.KEY.MAMA_HEI_TEST_RESULT))
+                    || "pending".equals(prepared.get(DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT));
             MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MTOTO_RETURN_RESULT_NOTE,
-                    returnNote(context, prepared, dob, day, tests));
+                    pendingSelected ? "" : returnNote(context, prepared, dob, day, tests));
         }
         MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MAMA_CHILD_AGE_NOTE,
                 age(context, dob, day));

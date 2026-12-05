@@ -18,6 +18,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidReposit
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildResultPrompt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUi;
@@ -197,6 +198,8 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
             if (prefill) {
                 MotherMentorChildArt.prepareVisit(form, context, artQuestions, state != null && state.isDirectEnrollment(),
                         savedArtAnswer);
+                MotherMentorChildResultPrompt.addPendingNotes(form, context, DBConstants.KEY.MAMA_HEI_TEST_RESULT,
+                        DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
             } else {
                 MotherMentorChildArt.captureVisit(form, artQuestions);
             }

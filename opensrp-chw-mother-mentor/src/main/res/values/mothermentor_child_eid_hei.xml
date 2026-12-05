@@ -30,4 +30,5 @@
     <string name="mothermentor_eid_exit_mother_note">This also closes the linked mother’s card.</string>
     <string name="mothermentor_eid_exit_success_toast">Tested. Follow-up record closed.</string>
     <string name="mothermentor_eid_mama_followup_closed">Follow-up closed — %1$s</string>
+    <string name="mothermentor_child_result_pending_follow_up">Follow up the child\'s test result at the facility.</string>
 </resources>

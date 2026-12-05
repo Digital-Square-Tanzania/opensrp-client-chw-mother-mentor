@@ -164,7 +164,7 @@ public final class MotherMentorChildArt {
                 .put("openmrs_entity_id", key).put("openmrs_entity_parent", "");
     }
 
-    private static JSONObject relevance(String key, String condition) throws JSONException {
+    static JSONObject relevance(String key, String condition) throws JSONException {
         JSONArray rules = new JSONArray().put(new JSONObject().put("key", key))
                 .put(new JSONObject().put("name", "step1_" + key).put("priority", 1)
                         .put("condition", condition).put("actions", "isRelevant = true"));

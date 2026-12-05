@@ -128,6 +128,44 @@ public class MotherMentorChildArtTest {
         }
     }
 
+    @Test
+    public void mamaKadiAwaitedScreeningConfirmationUsesThePendingToastAndCanSave() throws Exception {
+        Stage stage = Stage.SIX_WEEKS;
+        LocalDate date = new LocalDate(2026, 11, 20);
+        List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(
+                new MotherMentorMotherResultEvent.PendingTest("synthetic", stage, date, false));
+        String result = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.RESULT);
+        String done = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.CONFIRMATION_DONE);
+        String confirmation = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.CONFIRMATION);
+        String note = confirmation + "_pending_note";
+        for (String language : new String[] {"en", "sw"}) {
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            Context locale = context.createConfigurationContext(config);
+            JSONObject form = form("sw".equals(language) ? "json.form-sw" : "json.form", "mothermentor_visit_child");
+            MotherMentorAwaitedResults.append(locale, form, samples, Collections.emptyMap());
+            set(form, MAMA_CHILD_STATUS, "alive");
+            set(form, MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.RECEIVED), "yes");
+            set(form, result, "positive");
+            set(form, done, "yes");
+            assertArtToast(form, note, "sw".equals(language) ? "Fuatilia majibu ya kipimo cha mtoto kituoni."
+                    : "Follow up the child's test result at the facility.");
+            assertEquals(index(form, confirmation) + 1, index(form, note));
+            for (String code : new String[] {"", "pending", "negative", "positive"}) {
+                set(form, confirmation, code);
+                assertEquals("pending".equals(code), relevant(form, note));
+            }
+            set(form, confirmation, "pending");
+            List<MotherMentorChildArt.Question> art = MotherMentorChildArt.motherQuestions("", samples);
+            MotherMentorChildArt.prepareVisit(form, locale, art, false, "");
+            set(form, after(result), "no");
+            assertTrue(MotherMentorChildArt.captureVisit(form, art));
+            assertTrue(MotherMentorAwaitedResults.isComplete(samples, MotherMentorMotherChildUtils.values(form), date));
+            set(form, done, "no");
+            assertFalse(relevant(form, note));
+        }
+    }
+
     private static void assertArtToast(JSONObject form, String note, String text) throws Exception {
         JSONObject advice = field(form, note);
         assertEquals("toaster_notes", advice.getString("type"));

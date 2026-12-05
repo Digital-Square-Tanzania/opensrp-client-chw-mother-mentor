@@ -125,6 +125,12 @@ public final class MotherMentorAwaitedResults {
             fields.put(radio(confirmation, sample.isAwaitingConfirmation() ? resultLabel : confirmationLabel,
                     confirmationLabel, confirmationOptions).put("relevance", relevance(
                             sample.isAwaitingConfirmation() ? received : done, "yes")));
+            if (!sample.isAwaitingConfirmation() && stage != Stage.EIGHTEEN_MONTHS) {
+                String condition = "step1_" + MAMA_CHILD_STATUS + " == 'alive' && step1_" + received + " == 'yes'"
+                        + " && step1_" + result + " == 'positive' && step1_" + done + " == 'yes'"
+                        + " && step1_" + confirmation + " == 'pending'";
+                fields.put(MotherMentorChildResultPrompt.pendingNote(context, confirmation, condition));
+            }
             if (sample.getKey().equals(saved.get(key(stage, SAMPLE)))) {
                 for (String answer : new String[]{RECEIVED, RESULT, CONFIRMATION_DONE, CONFIRMATION}) {
                     String key = key(stage, answer);

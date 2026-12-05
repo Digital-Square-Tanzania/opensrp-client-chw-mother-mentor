@@ -1,6 +1,8 @@
 package org.smartregister.chw.mothermentor.forms;
 
 import android.app.Application;
+import android.content.Context;
+import android.content.res.Configuration;
 import com.vijay.jsonwizard.activities.JsonFormActivity;
 import com.vijay.jsonwizard.rules.RulesEngineFactory;
 import com.vijay.jsonwizard.utils.FormUtils;
@@ -17,8 +19,10 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 import org.joda.time.LocalDate;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildResultPrompt;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 
@@ -240,6 +244,71 @@ public class MotherMentorChildEidHeiNativeRulesTest {
         }
     }
 
+    @Test
+    public void pendingScreeningAndConfirmationShowTheLocalizedToastOnlyOnActiveHeiPaths() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Context context = RuntimeEnvironment.getApplication();
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            NativeForm form = new NativeForm("sw".equals(language) ? "json.form-sw" : "json.form",
+                    "mothermentor_child_eid_hei", RULES, context.createConfigurationContext(config));
+
+            form.answer(MTOTO_RETURN_FLOW, "1");
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "referred");
+            form.answer(CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+            form.answer(MAMA_HEI_TEST_DONE, "yes");
+            form.answer(MAMA_HEI_DUE_TESTS, "[\"nine_months\"]");
+            form.answer(CHILD_EID_TEST_TYPE, "nine_months");
+            String expected = "sw".equals(language) ? "Fuatilia majibu ya kipimo cha mtoto kituoni."
+                    : "Follow up the child's test result at the facility.";
+            assertPendingToast(form, MAMA_HEI_TEST_RESULT, expected);
+
+            form.answer(MAMA_HEI_TEST_RESULT, "positive");
+            form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            assertPendingToast(form, MTOTO_CONFIRMATORY_RESULT, expected);
+            form.answer(MTOTO_CONFIRMATORY_RESULT, "pending");
+            form.answer(MAMA_HEI_TEST_RESULT, "negative");
+            assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT + "_pending_note"));
+
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "confirmation_referred");
+            form.answer(MTOTO_RUFAA_TEST, "at_birth");
+            assertPendingToast(form, MAMA_HEI_TEST_RESULT, expected);
+            form.answer(MAMA_HEI_TEST_RESULT, "pending");
+            form.answer(MTOTO_RUFAA_TEST, "miezi18");
+            assertFalse(form.relevant("mama_hei_test_pending_note"));
+
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_confirm");
+            form.answer(MTOTO_PENDING_TEST, "miezi9");
+            assertPendingToast(form, MTOTO_CONFIRMATORY_RESULT, expected);
+            form.answer(MTOTO_CONFIRMATORY_RESULT, "pending");
+            form.answer(MTOTO_PENDING_TEST, "miezi18");
+            assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT + "_pending_note"));
+        }
+    }
+
+    private void assertPendingToast(NativeForm form, String result, String text) throws Exception {
+        String note = MAMA_HEI_TEST_RESULT.equals(result) ? "mama_hei_test_pending_note" : result + "_pending_note";
+        JSONObject field = form.field(note);
+        assertEquals("toaster_notes", field.getString("type"));
+        assertEquals("info", field.getString("toaster_type"));
+        assertEquals("ui_only", field.getString("openmrs_entity"));
+        assertFalse(field.has("v_required"));
+        assertEquals(text, field.getString("text"));
+        JSONArray fields = form.form.getJSONObject("step1").getJSONArray("fields");
+        int count = 0;
+        for (int i = 1; i < fields.length(); i++) {
+            if (note.equals(fields.getJSONObject(i).getString("key"))) {
+                assertEquals(result, fields.getJSONObject(i - 1).getString("key"));
+                count++;
+            }
+        }
+        assertEquals(1, count);
+        for (String code : new String[] {"", "pending", "negative", "positive"}) {
+            form.answer(result, code);
+            assertEquals("pending".equals(code), form.relevant(note));
+        }
+    }
+
     private static final class NativeForm {
         private final JSONObject form;
         private final JsonFormActivity activity;
@@ -250,10 +319,17 @@ public class MotherMentorChildEidHeiNativeRulesTest {
         }
 
         NativeForm(String directory, String formName, String rules) throws Exception {
+            this(directory, formName, rules, null);
+        }
+
+        NativeForm(String directory, String formName, String rules, Context locale) throws Exception {
             this.rules = rules;
             try (Scanner scanner = new Scanner(RuntimeEnvironment.getApplication().getAssets()
                     .open(directory + "/" + formName + ".json"), "UTF-8").useDelimiter("\\A")) {
                 form = new JSONObject(scanner.next());
+            }
+            if (locale != null) {
+                MotherMentorChildResultPrompt.addPendingNotes(form, locale, MAMA_HEI_TEST_RESULT, MTOTO_CONFIRMATORY_RESULT);
             }
             activity = Robolectric.buildActivity(JsonFormActivity.class).get();
             ReflectionHelpers.setField(activity, "mJSONObject", form);
