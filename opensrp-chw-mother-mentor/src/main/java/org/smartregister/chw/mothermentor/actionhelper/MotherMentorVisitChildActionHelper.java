@@ -11,6 +11,7 @@ import org.smartregister.chw.mothermentor.model.BaseMotherMentorVisitAction;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository.State;
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildResultPrompt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildFeeding;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
@@ -107,6 +108,10 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
         artQuestions = MotherMentorChildArt.motherQuestions(child.getArtAnswer(), child.getPendingMotherTests());
         MotherMentorChildArt.prepareVisit(form, context, artQuestions, false, answers.get(CHILD_ART_STARTED));
+        MotherMentorChildResultPrompt.addPendingNotes(form, context,
+                MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
+        MotherMentorChildResultPrompt.addConfirmationNotes(form, context,
+                MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);
         if (entryHelper.canCarryWeaningDate(form) && cessation != null && child.getWeaningDate() != null) {
             MotherMentorMotherPregnancyUtils.showRecordedDate(

@@ -33,7 +33,6 @@
     <string name="mothermentor_eid_direct_entry_pending">Ameingizwa kwenye ufuatiliaji kwa sababu majibu ya kipimo cha %1$s bado yanasubiriwa. Fuatilia majibu kituoni.</string>
     <string name="mothermentor_eid_direct_caregiver_display">Mlezi: %1$s (%2$s)</string>
     <string name="mothermentor_eid_direct_hei_help">Namba ya HEI haikujazwa wakati wa usajili. Ijaze kama mtoto ameshasajiliwa kwenye huduma za HEI.</string>
-    <string name="mothermentor_eid_direct_hei_format">Muundo: RR-CC-FFFF-PPPPPP-CXX</string>
     <string name="mothermentor_eid_direct_close_graduated">Majibu hasi ya miezi 18. Baada ya kuhifadhi, rekodi ya mtoto itafungwa kwa “Amehitimu”.</string>
     <string name="mothermentor_eid_direct_close_positive">Mtoto amethibitika kuwa na VVU. Baada ya kuhifadhi, rekodi itafungwa kwa “Chanya — ameunganishwa CTC”. Hakikisha mtoto ameanzishiwa ART.</string>
     <string name="mothermentor_eid_direct_close_deceased">Baada ya kuhifadhi, rekodi ya mtoto itafungwa kwa “Mtoto amefariki”.</string>

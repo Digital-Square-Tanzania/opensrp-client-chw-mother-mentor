@@ -244,7 +244,7 @@
         "options": [
           {
             "key": "breastfeeding",
-            "text": "Breastfeeding",
+            "text": "Is breastfed",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "breastfeeding",
             "openmrs_entity_parent": ""
@@ -258,7 +258,7 @@
           },
           {
             "key": "not_breastfeeding",
-            "text": "Stopped breastfeeding",
+            "text": "Has stopped breastfeeding (weaned)",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "not_breastfeeding",
             "openmrs_entity_parent": ""
@@ -575,8 +575,9 @@
       },
       {
         "key": "mama_birth_test_pending_note",
-        "type": "label",
-        "text": "Follow up the results at the facility.",
+        "type": "toaster_notes",
+        "toaster_type": "info",
+        "text": "Follow up the child's test result at the facility.",
         "openmrs_entity": "ui_only",
         "openmrs_entity_id": "mama_birth_test_pending_note",
         "openmrs_entity_parent": "",
@@ -823,8 +824,9 @@
       },
       {
         "key": "mama_hei_test_pending_note",
-        "type": "label",
-        "text": "Follow up the results at the facility.",
+        "type": "toaster_notes",
+        "toaster_type": "info",
+        "text": "Follow up the child's test result at the facility.",
         "openmrs_entity": "ui_only",
         "openmrs_entity_id": "mama_hei_test_pending_note",
         "openmrs_entity_parent": "",

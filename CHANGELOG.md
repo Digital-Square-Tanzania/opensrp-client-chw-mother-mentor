@@ -4,6 +4,45 @@ Notable changes to the Mother Mentor Android library are recorded here.
 Versions below are Maven snapshot coordinates; `VERSION_CODE` is the library's
 Android version code.
 
+## Unreleased
+
+The Mother Mentor re-test batch uses `1.0.5-SNAPSHOT` (code 86).
+[UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434)
+
+### Changed
+
+- Remove the redundant HEI format note when the mother's CTC number is known.
+  [CHW #1285](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1285)
+- Show blue ART linkage advice after a positive child confirmation in Mama
+  Kadi and Mtoto EID, including standalone results.
+  [CHW #1289](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1289)
+- Use child-specific breastfeeding wording in English and Kiswahili.
+  [CHW #1290](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1290)
+
+- Show a blue follow-up prompt directly below a pending child HIV test or
+  confirmation result in Mama Kadi and Mtoto EID, in English and Kiswahili.
+  Define Mama Kadi's birth and routine screening prompts as native blue tick
+  notes in both localized form assets.
+  [CHW #1288](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1288)
+
+### Fixed
+
+- Save and show a standalone confirmed Positive Child EID result with its
+  own recorded date, alongside the earlier Pending History entry.
+  [CHW #1289](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1289)
+
+- Restore the ART visibility rules after native Save so reopening the Child
+  EID HEI section shows only the applicable question and advice. Preserve the
+  selected ART and confirmation answers. [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
+
+- Show the blue ART advice prompt after a positive Mama Kadi child test and an
+  ART No answer at birth, six weeks, nine months, three months after weaning,
+  and 18 months. Use the caregiver wording in English and Kiswahili.
+  [CHW #1286](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1286)
+- Show the same blue ART advice prompt in Mtoto EID when the child has a
+  positive screening result and the caregiver answers ART No.
+  [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
+
 ## 1.0.1-SNAPSHOT — 2026-12-05
 
 Release the verified Mother Mentor UAT fixes with version code 82. Earlier

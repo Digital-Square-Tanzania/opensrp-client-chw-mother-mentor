@@ -63,8 +63,7 @@ public class MotherMentorChildEidHeiUiTest {
             form.put(MAMA_HEI_TEST_DATE, day.toString());
             form.put(MAMA_HEI_TEST_RESULT, "pending");
             form.refresh();
-            assertEquals("sw".equals(language) ? "Fuatilia majibu kituoni."
-                    : "Follow up the results at the facility.", form.value(MTOTO_RETURN_RESULT_NOTE));
+            assertEquals("", form.value(MTOTO_RETURN_RESULT_NOTE));
             assertEquals("sw".equals(language) ? "Majibu ya kipimo cha uthibitisho" : "Confirmatory test result",
                     MotherMentorMotherChildUtils.field(form.form, MAMA_HEI_TEST_RESULT).getString("label"));
             MotherMentorChildEidReturnVisit.Result pending = MotherMentorChildEidReturnVisit.evaluate(
@@ -87,6 +86,29 @@ public class MotherMentorChildEidHeiUiTest {
             assertEquals(MotherMentorChildEidReturnVisit.Outcome.CONFIRMED_POSITIVE,
                     MotherMentorChildEidReturnVisit.evaluate(MotherMentorMotherChildUtils.values(form.form),
                             dob, day, Collections.emptyMap(), "confirmation_referred").outcome);
+        }
+    }
+
+    @Test
+    public void confirmedPositiveVisitKeepsTheOutcomeAndClearsTheGreyAdviceField() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Fixture tested = new Fixture(language, "referred");
+            tested.put(MTOTO_RETURN_FLOW, "1");
+            tested.put(CHILD_EID_ARRIVED_AT_FACILITY, "yes");
+            tested.put(CHILD_EID_FACILITY_ARRIVAL_DATE, "2026-10-01");
+            tested.put(MAMA_HEI_TEST_DONE, "yes");
+            tested.put(CHILD_EID_TEST_TYPE, "nine_months");
+            tested.put(MAMA_HEI_TEST_DATE, "2026-10-01");
+            tested.put(MAMA_HEI_TEST_RESULT, "positive");
+            tested.put(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            tested.put(MTOTO_CONFIRMATORY_RESULT, "positive");
+            tested.put(MTOTO_RETURN_RESULT_NOTE, "previous advice");
+            tested.refresh();
+            assertEquals("", tested.value(MTOTO_RETURN_RESULT_NOTE));
+            assertEquals(MotherMentorChildEidReturnVisit.Outcome.CONFIRMED_POSITIVE,
+                    MotherMentorChildEidReturnVisit.evaluate(MotherMentorMotherChildUtils.values(tested.form),
+                            new LocalDate(2026, 1, 1), new LocalDate(2026, 10, 1), Collections.emptyMap(),
+                            "referred").outcome);
         }
     }
 
@@ -280,7 +302,7 @@ public class MotherMentorChildEidHeiUiTest {
     }
 
     @Test
-    public void pendingResultPromptsImmediatelyInBothLanguagesAndClearsForTheFinalTest() throws Exception {
+    public void pendingResultUsesNoSecondFooterAndClearsForTheFinalTest() throws Exception {
         for (String language : new String[] {"en", "sw"}) {
             Fixture f = new Fixture(language, "referred");
             f.put(MTOTO_RETURN_FLOW, "1");
@@ -289,8 +311,7 @@ public class MotherMentorChildEidHeiUiTest {
             f.put(CHILD_EID_TEST_TYPE, "nine_months");
             f.put(MAMA_HEI_TEST_RESULT, "pending");
             f.refresh();
-            assertEquals("sw".equals(language) ? "Fuatilia majibu kituoni."
-                    : "Follow up the results at the facility.", f.value(MTOTO_RETURN_RESULT_NOTE));
+            assertEquals("", f.value(MTOTO_RETURN_RESULT_NOTE));
             f.put(MAMA_HEI_ASSESSMENT_DATE, "2027-07-01");
             f.put(CHILD_EID_TEST_TYPE, "eighteen_months");
             f.put(MAMA_HEI_TEST_RESULT, "pending");

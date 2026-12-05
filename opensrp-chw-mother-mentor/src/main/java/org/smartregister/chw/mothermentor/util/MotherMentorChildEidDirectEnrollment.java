@@ -70,9 +70,6 @@ public final class MotherMentorChildEidDirectEnrollment {
         registration.put(heiField(context, NM_HEI, "##-##-####-NM####-C##", "00000000000000",
                 NM_HEI_PATTERN, R.string.mothermentor_eid_direct_hei_nm_invalid)
                 .put("openmrs_entity", "ui_only").put("relevance", rule()));
-        registration.put(field("direct_hei_format", "toaster_notes")
-                .put("text", context.getString(R.string.mothermentor_eid_direct_hei_format))
-                .put("toaster_type", "info").put("relevance", rule()));
         find(registration, "hei_toaster_info").put("text", context.getString(R.string.mothermentor_eid_direct_advise));
 
         JSONObject breastfeeding = form.getJSONObject("step2");

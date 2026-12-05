@@ -18,6 +18,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidReposit
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildResultPrompt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUi;
@@ -194,9 +195,16 @@ public class MotherMentorChildEidHeiActionHelper extends BaseMotherMentorActionH
             prepareWeaning(form, clinical.getChildEidWeaningDate());
             MotherMentorChildEidHeiUi.prepare(form, context);
             List<MotherMentorChildArt.Question> artQuestions = MotherMentorChildArt.eidQuestions(clinical.getArtAnswer());
-            if (prefill) {
+            // Native Save strips generated relevance from the JSON the visit wizard reopens.
+            if (prefill || MotherMentorMotherChildUtils.field(form, DBConstants.KEY.CHILD_ART_STARTED) != null) {
                 MotherMentorChildArt.prepareVisit(form, context, artQuestions, state != null && state.isDirectEnrollment(),
-                        savedArtAnswer);
+                        prefill ? savedArtAnswer : "");
+            }
+            if (prefill) {
+                MotherMentorChildResultPrompt.addPendingNotes(form, context, DBConstants.KEY.MAMA_HEI_TEST_RESULT,
+                        DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
+                MotherMentorChildResultPrompt.addConfirmationNotes(form, context,
+                        DBConstants.KEY.MAMA_HEI_TEST_RESULT, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
             } else {
                 MotherMentorChildArt.captureVisit(form, artQuestions);
             }

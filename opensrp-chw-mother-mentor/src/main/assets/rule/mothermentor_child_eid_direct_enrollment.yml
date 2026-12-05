@@ -33,10 +33,3 @@ priority: 1
 condition: "step1_hei_registered == 'yes' && step1_direct_enrollment_mother_ctc_known == 'no'"
 actions:
   - "isRelevant = true"
----
-name: step1_direct_hei_format
-description: Show the existing format guidance with the standard input
-priority: 1
-condition: "step1_hei_registered == 'yes' && step1_direct_enrollment_mother_ctc_known == 'yes'"
-actions:
-  - "isRelevant = true"

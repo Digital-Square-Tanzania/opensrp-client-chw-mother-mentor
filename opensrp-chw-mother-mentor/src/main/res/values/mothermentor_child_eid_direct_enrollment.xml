@@ -33,7 +33,6 @@
     <string name="mothermentor_eid_direct_entry_pending">Enrolled for follow-up while awaiting the %1$s test result. Follow up at the facility.</string>
     <string name="mothermentor_eid_direct_caregiver_display">Caregiver: %1$s (%2$s)</string>
     <string name="mothermentor_eid_direct_hei_help">Enter the HEI number if the child is registered for HEI services and it was left blank at enrollment.</string>
-    <string name="mothermentor_eid_direct_hei_format">Format: RR-CC-FFFF-PPPPPP-CXX</string>
     <string name="mothermentor_eid_direct_close_graduated">Negative 18-month result. The child’s follow-up record will close as graduated.</string>
     <string name="mothermentor_eid_direct_close_positive">HIV has been confirmed. The child’s record will close as positive and linked to CTC. Make sure the child starts ART.</string>
     <string name="mothermentor_eid_direct_close_deceased">The child’s record will close as deceased after saving.</string>

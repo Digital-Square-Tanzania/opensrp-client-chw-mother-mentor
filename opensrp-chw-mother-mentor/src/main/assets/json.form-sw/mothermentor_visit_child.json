@@ -244,7 +244,7 @@
         "options": [
           {
             "key": "breastfeeding",
-            "text": "Ananyonyesha",
+            "text": "Ananyonyeshwa",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "breastfeeding",
             "openmrs_entity_parent": ""
@@ -258,7 +258,7 @@
           },
           {
             "key": "not_breastfeeding",
-            "text": "Ameacha kunyonyesha",
+            "text": "Ameacha kunyonya",
             "openmrs_entity": "concept",
             "openmrs_entity_id": "not_breastfeeding",
             "openmrs_entity_parent": ""
@@ -575,8 +575,9 @@
       },
       {
         "key": "mama_birth_test_pending_note",
-        "type": "label",
-        "text": "Fuatilia majibu kituoni.",
+        "type": "toaster_notes",
+        "toaster_type": "info",
+        "text": "Fuatilia majibu ya kipimo cha mtoto kituoni.",
         "openmrs_entity": "ui_only",
         "openmrs_entity_id": "mama_birth_test_pending_note",
         "openmrs_entity_parent": "",
@@ -823,8 +824,9 @@
       },
       {
         "key": "mama_hei_test_pending_note",
-        "type": "label",
-        "text": "Fuatilia majibu kituoni.",
+        "type": "toaster_notes",
+        "toaster_type": "info",
+        "text": "Fuatilia majibu ya kipimo cha mtoto kituoni.",
         "openmrs_entity": "ui_only",
         "openmrs_entity_id": "mama_hei_test_pending_note",
         "openmrs_entity_parent": "",
