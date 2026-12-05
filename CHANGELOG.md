@@ -6,7 +6,7 @@ Android version code.
 
 ## Unreleased
 
-The Mother Mentor re-test batch uses `1.0.4-SNAPSHOT` (code 85).
+The Mother Mentor re-test batch uses `1.0.5-SNAPSHOT` (code 86).
 [UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434)
 
 ### Changed
@@ -31,8 +31,9 @@ The Mother Mentor re-test batch uses `1.0.4-SNAPSHOT` (code 85).
   own recorded date, alongside the earlier Pending History entry.
   [CHW #1289](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1289)
 
-- Keep one ART question and advice note when a Child EID HEI form is reopened
-  or edited. Preserve the selected ART answer. [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
+- Restore the ART visibility rules after native Save so reopening the Child
+  EID HEI section shows only the applicable question and advice. Preserve the
+  selected ART and confirmation answers. [CHW #1287](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1287)
 
 - Show the blue ART advice prompt after a positive Mama Kadi child test and an
   ART No answer at birth, six weeks, nine months, three months after weaning,
