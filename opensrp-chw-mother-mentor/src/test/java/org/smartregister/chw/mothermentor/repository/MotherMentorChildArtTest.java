@@ -183,6 +183,7 @@ public class MotherMentorChildArtTest {
                 List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(
                         new MotherMentorMotherResultEvent.PendingTest("synthetic", stage, date, awaitingConfirmation));
                 JSONObject form = form("sw".equals(language) ? "json.form-sw" : "json.form", "mothermentor_visit_child");
+                form.put(MotherMentorDeliveryChildren.NUMBER, 2);
                 MotherMentorAwaitedResults.append(locale, form, samples, Collections.emptyMap());
                 set(form, MAMA_CHILD_STATUS, "alive");
                 set(form, received, "yes");
@@ -200,7 +201,9 @@ public class MotherMentorChildArtTest {
                 Map<String, String> values = MotherMentorMotherChildUtils.values(form);
                 assertTrue(MotherMentorAwaitedResults.isComplete(samples, values, date));
                 assertEquals("positive", values.get(confirmation));
-                assertFalse(MotherMentorDeliveryChildren.actionValues(form).containsKey(note));
+                Map<String, String> stored = MotherMentorDeliveryChildren.actionValues(form);
+                assertEquals("positive", stored.get(MotherMentorDeliveryChildren.observationKey(2, confirmation)));
+                assertFalse(stored.containsKey(MotherMentorDeliveryChildren.observationKey(2, note)));
                 set(form, received, "no");
                 assertFalse(relevant(form, note));
             }
