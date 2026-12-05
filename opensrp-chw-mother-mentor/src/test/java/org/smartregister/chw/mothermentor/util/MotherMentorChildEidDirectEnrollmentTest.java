@@ -312,6 +312,7 @@ public class MotherMentorChildEidDirectEnrollmentTest {
         MotherMentorMotherChildUtils.put(form, CTC_KNOWN, "yes");
         assertTrue(relevant(activity, form, STANDARD_HEI));
         assertFalse(relevant(activity, form, NM_HEI));
+        assertNull(MotherMentorMotherChildUtils.field(form, "direct_hei_format"));
         standard.setText("0102030000020101");
         assertEquals(STANDARD_NUMBER, standard.getText().toString());
         MotherMentorMotherChildUtils.put(form, STANDARD_HEI, STANDARD_NUMBER);
