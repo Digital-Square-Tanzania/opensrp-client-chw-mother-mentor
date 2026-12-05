@@ -277,6 +277,15 @@ public class MotherMentorChildEidHeiNativeRulesTest {
             form.answer(MTOTO_RUFAA_TEST, "miezi18");
             assertFalse(form.relevant("mama_hei_test_pending_note"));
 
+            form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_result");
+            form.answer(MTOTO_RESULT_RECEIVED, "yes");
+            form.answer(MTOTO_RECEIVED_RESULT, "positive");
+            form.answer(MTOTO_CONFIRMATORY_TEST_DONE, "yes");
+            assertPendingToast(form, MTOTO_CONFIRMATORY_RESULT, expected);
+            form.answer(MTOTO_RESULT_RECEIVED, "no");
+            form.answer(MTOTO_CONFIRMATORY_RESULT, "pending");
+            assertFalse(form.relevant(MTOTO_CONFIRMATORY_RESULT + "_pending_note"));
+
             form.answer(MTOTO_RUFAA_STATE_BEFORE, "awaiting_confirm");
             form.answer(MTOTO_PENDING_TEST, "miezi9");
             assertPendingToast(form, MTOTO_CONFIRMATORY_RESULT, expected);

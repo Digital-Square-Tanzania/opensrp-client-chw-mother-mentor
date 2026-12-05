@@ -21,6 +21,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
@@ -97,15 +98,24 @@ public class MotherMentorChildArtTest {
 
     @Test
     public void mamaKadiAwaitedScreeningUsesTheSameToastAndConfirmationDoesNotAddAnArtQuestion() throws Exception {
+        Configuration config = new Configuration(context.getResources().getConfiguration());
+        config.setLocale(new Locale("sw"));
+        verifyMamaKadiAwaitedArtToast(context, "json.form",
+                "Advise the caregiver to take the child to the facility to start treatment (ART).");
+        verifyMamaKadiAwaitedArtToast(context.createConfigurationContext(config), "json.form-sw",
+                "Mshauri mlezi ampeleke mtoto kituoni kwa ajili ya kuanzishiwa matibabu (ART).");
+    }
+
+    private void verifyMamaKadiAwaitedArtToast(Context locale, String directory, String expected) throws Exception {
         Stage stage = Stage.AFTER_WEANING;
         LocalDate sampleDate = new LocalDate(2026, 11, 20);
         for (boolean awaitingConfirmation : new boolean[] {false, true}) {
-            JSONObject form = form("mothermentor_visit_child");
+            JSONObject form = form(directory, "mothermentor_visit_child");
             List<MotherMentorMotherResultEvent.PendingTest> samples = Collections.singletonList(
                     new MotherMentorMotherResultEvent.PendingTest("synthetic", stage, sampleDate, awaitingConfirmation));
-            MotherMentorAwaitedResults.append(context, form, samples, Collections.emptyMap());
+            MotherMentorAwaitedResults.append(locale, form, samples, Collections.emptyMap());
             List<MotherMentorChildArt.Question> questions = MotherMentorChildArt.motherQuestions("", samples);
-            MotherMentorChildArt.prepareVisit(form, context, questions, false, "");
+            MotherMentorChildArt.prepareVisit(form, locale, questions, false, "");
             String result = MotherMentorAwaitedResults.key(stage, MotherMentorAwaitedResults.RESULT);
             String art = after(result);
             String note = art + "_advice";
@@ -121,8 +131,11 @@ public class MotherMentorChildArtTest {
             set(form, art, "no");
             assertTrue(relevant(form, note));
             assertEquals(index(form, art) + 1, index(form, note));
-            assertArtToast(form, note, "Advise the caregiver to take the child to the facility to start treatment (ART).");
+            assertArtToast(form, note, expected);
             assertTrue(MotherMentorChildArt.captureVisit(form, questions));
+            set(form, art, "yes");
+            assertFalse(relevant(form, note));
+            set(form, art, "no");
             set(form, result, "negative");
             assertFalse(relevant(form, note));
         }
@@ -395,6 +408,36 @@ public class MotherMentorChildArtTest {
         JSONObject reopened = form("mothermentor_child_eid_hei");
         MotherMentorChildArt.prepareVisit(reopened, context, repeat, false, "yes");
         assertEquals("yes", field(reopened, art).getString("value"));
+    }
+
+    @Test
+    public void standaloneArtAdviceUsesTheSameLocalizedNoteForBothProfileRoutes() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(new Locale(language));
+            Context locale = context.createConfigurationContext(config);
+            String directory = "sw".equals(language) ? "json.form-sw" : "json.form";
+            String expected = "sw".equals(language)
+                    ? "Mshauri mlezi ampeleke mtoto kituoni kwa ajili ya kuanzishiwa matibabu (ART)."
+                    : "Advise the caregiver to take the child to the facility to start treatment (ART).";
+            String note = CHILD_ART_STARTED + "_advice";
+            for (boolean directEnrollment : new boolean[] {false, true}) {
+                JSONObject form = form(directory, "mothermentor_child_eid_record_result");
+                MotherMentorChildEidResultForm.prepare(form, locale, "six_weeks",
+                        new LocalDate(2026, 11, 20), "awaiting_result");
+                MotherMentorChildArt.prepareResult(form, locale, directEnrollment, "", "awaiting_result", "");
+                assertArtToast(form, note, expected);
+                assertEquals(index(form, CHILD_ART_STARTED) + 1, index(form, note));
+                set(form, MTOTO_RECEIVED_RESULT, "positive");
+                set(form, CHILD_ART_STARTED, "no");
+                assertTrue(relevant(form, note));
+                set(form, CHILD_ART_STARTED, "yes");
+                assertFalse(relevant(form, note));
+                set(form, CHILD_ART_STARTED, "no");
+                set(form, MTOTO_RECEIVED_RESULT, "negative");
+                assertFalse(relevant(form, note));
+            }
+        }
     }
 
     @Test

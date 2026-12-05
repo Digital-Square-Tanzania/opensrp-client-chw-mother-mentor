@@ -147,6 +147,15 @@ public class MotherMentorChildEidRecordResultFormTest {
                 form.field(MTOTO_CONFIRMATORY_RESULT).put("value", answer);
                 assertEquals("pending".equals(answer), form.relevant(note));
             }
+            ResultForm initial = new ResultForm(locale, "six_weeks", AWAITING_RESULT, null);
+            initial.field(MTOTO_RECEIVED_RESULT).put("value", "positive");
+            initial.field(MTOTO_CONFIRMATORY_RESULT).put("value", "pending");
+            assertFalse(initial.relevant(note));
+            initial.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
+            assertTrue(initial.relevant(note));
+            initial.field(MTOTO_RECEIVED_RESULT).put("value", "negative");
+            assertFalse(initial.relevant(note));
+
             ResultForm finalTest = new ResultForm(locale, "miezi18", AWAITING_CONFIRM, null);
             finalTest.field(MTOTO_CONFIRMATORY_TEST_DONE).put("value", "yes");
             finalTest.field(MTOTO_CONFIRMATORY_RESULT).put("value", "pending");

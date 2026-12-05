@@ -43,7 +43,7 @@ public final class MotherMentorChildResultPrompt {
         for (int i = 0; i < fields.length(); i++) {
             JSONObject field = fields.getJSONObject(i);
             String key = field.getString("key");
-            // Replace the earlier Mama Kadi labels while keeping their form IDs.
+            // Keep one instance of each generated prompt if the form is prepared again.
             if (notes.contains(key)) {
                 continue;
             }

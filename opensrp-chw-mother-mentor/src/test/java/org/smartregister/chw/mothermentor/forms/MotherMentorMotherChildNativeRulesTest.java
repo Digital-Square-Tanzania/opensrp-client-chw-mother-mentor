@@ -113,6 +113,25 @@ public class MotherMentorMotherChildNativeRulesTest {
     }
 
     @Test
+    public void packagedScreeningPromptsAreLocalizedNativeNotesBeforePreparation() throws Exception {
+        for (String language : new String[] {"en", "sw"}) {
+            NativeForm form = new NativeForm("sw".equals(language) ? "json.form-sw" : "json.form");
+            String expected = "sw".equals(language) ? "Fuatilia majibu ya kipimo cha mtoto kituoni."
+                    : "Follow up the child's test result at the facility.";
+            form.form.put(MotherMentorDeliveryChildren.NUMBER, 2);
+            form.answer(MAMA_CHILD_PATH, "true");
+            form.answer(MAMA_CHILD_STATUS, "alive");
+            form.answer(MAMA_BIRTH_TEST_REQUIRED, "true");
+            form.answer(MAMA_BIRTH_TEST_DONE, "yes");
+            assertPendingToast(form, MAMA_BIRTH_TEST_RESULT, "mama_birth_test_pending_note", expected);
+            form.answer(MAMA_HEI_TEST_DONE, "yes");
+            form.answer(MAMA_HEI_DUE_TESTS, "[\"six_weeks\"]");
+            form.answer(MAMA_HEI_TEST_TYPE, "six_weeks");
+            assertPendingToast(form, MAMA_HEI_TEST_RESULT, "mama_hei_test_pending_note", expected);
+        }
+    }
+
+    @Test
     public void pendingScreeningAndConfirmationUseTheLocalizedToastAtEveryEligibleStage() throws Exception {
         for (String language : new String[] {"en", "sw"}) {
             Context context = RuntimeEnvironment.getApplication();
@@ -251,8 +270,8 @@ public class MotherMentorMotherChildNativeRulesTest {
                 form = new JSONObject(scanner.next());
             }
             if (locale != null) {
-                MotherMentorChildResultPrompt.addPendingNotes(form, locale, MAMA_BIRTH_TEST_RESULT,
-                        MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_TEST_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
+                MotherMentorChildResultPrompt.addPendingNotes(form, locale,
+                        MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
                 MotherMentorChildResultPrompt.addConfirmationNotes(form, locale,
                         MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
             }

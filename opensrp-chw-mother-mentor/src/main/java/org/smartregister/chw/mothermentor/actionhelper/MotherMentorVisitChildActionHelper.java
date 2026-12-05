@@ -108,8 +108,8 @@ public final class MotherMentorVisitChildActionHelper extends BaseMotherMentorAc
         MotherMentorMotherBirthTest.prepare(form, MotherMentorMotherChildUtils.values(form), assessment);
         artQuestions = MotherMentorChildArt.motherQuestions(child.getArtAnswer(), child.getPendingMotherTests());
         MotherMentorChildArt.prepareVisit(form, context, artQuestions, false, answers.get(CHILD_ART_STARTED));
-        MotherMentorChildResultPrompt.addPendingNotes(form, context, MAMA_BIRTH_TEST_RESULT,
-                MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_TEST_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
+        MotherMentorChildResultPrompt.addPendingNotes(form, context,
+                MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
         MotherMentorChildResultPrompt.addConfirmationNotes(form, context,
                 MAMA_BIRTH_TEST_CONFIRMATION_RESULT, MAMA_HEI_CONFIRMATORY_RESULT);
         JSONObject cessation = MotherMentorMotherChildUtils.field(form, MAMA_TAREHE_ACHA_KUNYONYESHA);

@@ -6,7 +6,7 @@ Android version code.
 
 ## Unreleased
 
-The Mother Mentor re-test batch uses `1.0.2-SNAPSHOT` (code 83).
+The Mother Mentor re-test batch uses `1.0.3-SNAPSHOT` (code 84).
 [UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434)
 
 ### Changed
@@ -21,6 +21,8 @@ The Mother Mentor re-test batch uses `1.0.2-SNAPSHOT` (code 83).
 
 - Show a blue follow-up prompt directly below a pending child HIV test or
   confirmation result in Mama Kadi and Mtoto EID, in English and Kiswahili.
+  Define Mama Kadi's birth and routine screening prompts as native blue tick
+  notes in both localized form assets.
   [CHW #1288](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1288)
 
 ### Fixed
