@@ -71,7 +71,7 @@ public class MotherMentorServiceVisitInteractorTest {
         ReflectionHelpers.setStaticField(MotherMentorLibrary.class, "instance", library);
         data = SQLiteDatabase.create(null);
         data.execSQL("CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, "
-                     + "processed INTEGER, visit_date TEXT)");
+                     + "processed INTEGER, visit_date TEXT, visit_json TEXT)");
         data.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT)");
         data.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, art_status "
                      + "TEXT, art_start_date TEXT, last_interacted_with INTEGER, pregnancy_status TEXT, "
@@ -134,8 +134,10 @@ public class MotherMentorServiceVisitInteractorTest {
 
     private void checkRealClient(boolean returning) throws Exception {
         if (returning) {
-            data.execSQL("INSERT INTO visits VALUES ('previous','mother',?,1,'1')",
-                    new Object[] {Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES});
+            data.execSQL("INSERT INTO ec_mothermentor_enrollment (base_entity_id) VALUES ('mother')");
+            data.execSQL("INSERT INTO visits VALUES ('previous','mother',?,1,'1',?)",
+                    new Object[] {Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES,
+                            "{\"eventDate\":\"2025-01-01\"}"});
             data.execSQL("INSERT INTO visit_details VALUES ('previous',?,'yes')",
                     new Object[] {DBConstants.KEY.HAS_BEEN_LINKED_TO_IGA_GROUP});
         }
