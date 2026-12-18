@@ -62,7 +62,7 @@ public class MotherMentorMotherExitActionFlowTest {
         previousForms = ReflectionHelpers.getStaticField(FormUtils.class, "instance");
         data = SQLiteDatabase.create(null);
         data.execSQL(
-                "CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, processed INTEGER, visit_date TEXT)");
+                "CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, processed INTEGER, visit_date TEXT, visit_json TEXT)");
         data.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT)");
         data.execSQL(
                 "CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, art_status TEXT, art_start_date TEXT, last_interacted_with INTEGER)");
@@ -190,8 +190,10 @@ public class MotherMentorMotherExitActionFlowTest {
         assertEquals(2, visible(first));
         answer(entry(first), VISIT_PREGNANCY_STATUS, "pregnant");
         assertEquals(6, visible(first));
-        data.execSQL("INSERT INTO visits VALUES ('previous','mother',?,1,'1')",
-                new Object[] {Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES});
+        data.execSQL("INSERT INTO ec_mothermentor_enrollment (base_entity_id) VALUES ('mother')");
+        data.execSQL("INSERT INTO visits VALUES ('previous','mother',?,1,'1',?)",
+                new Object[] {Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES,
+                        "{\"eventDate\":\"2025-01-01\"}"});
         Map<String, BaseMotherMentorVisitAction> repeat = start(false);
         assertEquals("repeat", value(entry(repeat), ATTENDANCE_TYPE));
         assertTrue(field(entry(repeat), ATTENDANCE_TYPE).optBoolean("read_only"));

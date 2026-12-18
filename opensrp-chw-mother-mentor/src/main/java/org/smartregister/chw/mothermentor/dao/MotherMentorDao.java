@@ -1371,32 +1371,10 @@ public class MotherMentorDao extends AbstractDao {
                 : getMember(baseEntityID, Constants.TABLES.MOTHERMENTOR_ENROLLMENT);
     }
 
-    /**
-     * Includes locally saved services awaiting processing and services restored through sync.
-     * Enrollment and the separate IIT, partner, child and household visits are not service visits.
-     */
+    /** Only a finalized service in this enrollment makes the next attendance a repeat. */
     public static boolean hasMotherMentorServices(String baseEntityId) {
-        if (StringUtils.isBlank(baseEntityId)) return false;
-
-        String query =
-                "SELECT 1 FROM "
-                        + VisitRepository.VISIT_TABLE
-                        + " WHERE "
-                        + DBConstants.KEY.BASE_ENTITY_ID
-                        + " = ? AND "
-                        + DBConstants.KEY.VISIT_TYPE
-                        + " = ? LIMIT 1";
-        try (Cursor cursor =
-                MotherMentorLibrary.getInstance()
-                        .getRepository()
-                        .getReadableDatabase()
-                        .rawQuery(
-                                query,
-                                new String[] {
-                                    baseEntityId, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES
-                                })) {
-            return cursor.moveToFirst();
-        }
+        return StringUtils.isNotBlank(baseEntityId)
+                && MotherMentorMotherVisitDao.hasFinalizedService(readableDatabase(), baseEntityId);
     }
 
     /**

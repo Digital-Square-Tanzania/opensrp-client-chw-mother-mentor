@@ -46,10 +46,14 @@ public class MotherMentorServiceHistoryTest {
         data = SQLiteDatabase.create(null);
         data.execSQL(
                 "CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT,"
-                        + " processed INTEGER)");
+                        + " processed INTEGER, visit_json TEXT)");
         data.execSQL(
                 "CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, art_status TEXT,"
-                        + " art_start_date TEXT, last_interacted_with INTEGER)");
+                        + " art_start_date TEXT, last_interacted_with INTEGER, event_date TEXT)");
+        data.execSQL("INSERT INTO ec_mothermentor_enrollment (base_entity_id, event_date)"
+                        + " VALUES (?, '2024-01-01')", new String[] {CLIENT_ID});
+        data.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, json TEXT)");
+        enroll("original", "2024-01-01");
         data.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT)");
         MotherMentorLibrary library = mock(MotherMentorLibrary.class);
         Repository repository = mock(Repository.class);
@@ -74,9 +78,26 @@ public class MotherMentorServiceHistoryTest {
     }
 
     @Test
-    public void locallySavedServiceDefaultsToRepeatBeforeProcessing() throws Exception {
+    public void pendingServiceDoesNotLockAttendanceToRepeat() throws Exception {
         insertVisit(CLIENT_ID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES, 0);
-        assertTrue(MotherMentorDao.hasMotherMentorServices(CLIENT_ID));
+        assertFalse(MotherMentorDao.hasMotherMentorServices(CLIENT_ID));
+        assertDefaultAttendance("new");
+    }
+
+    @Test
+    public void reEnrollmentStartsNewUntilItsOwnFirstCompletedVisit() throws Exception {
+        insertVisit(CLIENT_ID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES, 1);
+        enroll("current", "2025-06-01");
+        assertDefaultAttendance("new");
+        data.execSQL("UPDATE visits SET visit_json = ?",
+                new String[] {"{\"eventDate\":\"2025-06-02\",\"obs\":["
+                        + "{\"fieldCode\":\"mama_enrollment_id\",\"values\":[\"original\"]}]}"});
+        assertDefaultAttendance("new");
+        data.execSQL("UPDATE visits SET visit_json = ?",
+                new String[] {"{\"eventDate\":\"2025-06-02\",\"voided\":true}"});
+        assertDefaultAttendance("new");
+        data.execSQL("UPDATE visits SET visit_json = ?",
+                new String[] {"{\"eventDate\":\"2025-06-02\"}"});
         assertDefaultAttendance("repeat");
     }
 
@@ -224,11 +245,19 @@ public class MotherMentorServiceHistoryTest {
         return member;
     }
 
+    private void enroll(String id, String date) {
+        data.execSQL("INSERT INTO event VALUES (?, ?, ?)",
+                new String[] {CLIENT_ID, Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT,
+                        "{\"formSubmissionId\":\"" + id + "\",\"eventDate\":\"" + date + "\"}"});
+    }
+
     private void insertVisit(String clientId, String visitType, int processed) {
         ContentValues values = new ContentValues();
         values.put(DBConstants.KEY.BASE_ENTITY_ID, clientId);
         values.put(DBConstants.KEY.VISIT_TYPE, visitType);
         values.put(DBConstants.KEY.PROCESSED, processed);
+        values.put(DBConstants.KEY.VISIT_ID, "service-" + clientId);
+        values.put(DBConstants.KEY.VISIT_JSON, "{\"eventDate\":\"2025-01-01\"}");
         data.insertOrThrow("visits", null, values);
     }
 }

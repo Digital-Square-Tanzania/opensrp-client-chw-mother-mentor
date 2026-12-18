@@ -131,6 +131,14 @@ public final class MotherMentorMotherVisitDao {
         }
     }
 
+    static boolean hasFinalizedService(SQLiteDatabase db, String motherId) {
+        // Leave attendance unanswered when history cannot be checked.
+        if (!hasTable(db, VisitRepository.VISIT_TABLE)) {
+            throw new IllegalStateException("Mother Mentor service history unavailable");
+        }
+        return !getFinalizedVisits(db, motherId, null).isEmpty();
+    }
+
     /** Domain projections validate their own answers after this common evidence selection. */
     public static List<Visit> getFinalizedVisits(
             SQLiteDatabase db, String motherId, String excludedVisitId) {
